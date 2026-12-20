@@ -7,6 +7,7 @@ site/
 ├── index.html            # game picker (reads games.json)
 ├── games.json            # list of available games
 └── games/
+    ├── underpurr/        # Underpurr, 2D survival sandbox as a cat (ES modules, all art drawn in code)
     ├── minesweeper/      # Minesweeper, Windows XP style (canvas, no image assets)
     └── solitaire/        # Klondike Solitaire, Windows XP style
         ├── index.html
@@ -50,3 +51,30 @@ works under a sub-path such as `https://example.com/games/`. The health check is
 - Both buttons or middle-click on a number opens its neighbours when enough flags are placed
 - Touch: tap to open, long-press to flag, tap a number to open its neighbours
 - Smiley / `F2` for a new game, best times per level with names (stored in the browser)
+
+## Underpurr
+
+A 2D pixel-art survival sandbox where you play a cat.
+
+- New world opens a "choose your cat" screen: six coats (ginger, grey tabby, black, white, tuxedo, Siamese)
+  and a name; coats are defined in `js/palette.js` and the sprites are redrawn in the chosen coat
+- Endless world (left/right) built in chunks from a seed: hills, ponds, caves, coal / copper / iron ore, trees
+- Cat movement: walk → trot, run with `Shift`, a pounce onto the block under the cursor (hold `Space` to wind up, a tap
+  is a small hop; a dotted path shows the leap and turns red until there is enough power), a little automatic
+  hop onto 1-block ledges, `W` climbs: dirt/plank walls (limited stamina, pull-up at the top) and tree trunks;
+  wall jumps, paddling in water (no jumping out: swim to the shore)
+- Left click is a paw swipe that catches mice and fish up close; held on a block it digs.
+  Right click places blocks or eats. Satchel and crafting (`E`):
+  scratching post, kiln, claw gear (twig → stone → copper → iron) that digs harder blocks, torches, cat bed (respawn point)
+- `Q` interacts: scratch a scratching post (claws dig 30% faster for a minute), sleep in your bed
+  (heals faster, sets your respawn point, and at night time flies until morning). `G` drops an item
+- Survival: 9 hearts, hunger, fall damage only above 10 blocks; hunt mice in caves (crouching keeps them
+  from noticing you) and fish in ponds (pounce in from the shore, or swipe up close); a mouse caught with a pounce
+  earns a happy roll; eating (`F` or right click) is a short meal on the ground, head down, chomping
+- Four parallax background layers (snowy mountains, two rows of hills, a forest line)
+- Day/night cycle (3 minutes a day for now): dusk and dawn colours, stars and moon, dark nights where
+  torches and the cat's own night sight light things up. `N` (or the pause menu) skips to night/day
+- Saved in the browser (IndexedDB): only the blocks you changed, plus the cat and its satchel
+- The whole look comes from one palette in `js/palette.js`; all sprites are drawn by `js/art.js` at start-up.
+  Movement and survival numbers are all in `js/tuning.js`; `F3` shows a debug view
+

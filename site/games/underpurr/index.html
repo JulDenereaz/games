@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Underpurr</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" tabindex="0"></canvas>
+
+  <div id="toast"></div>
+  <div id="itemname"></div>
+  <div id="prompt"></div>
+
+  <div id="panel" hidden>
+    <div class="box panel-box">
+      <section class="inv">
+        <h2>Satchel <small>E to close</small></h2>
+        <div id="inv-main" class="grid"></div>
+        <div id="inv-hot" class="grid hot"></div>
+        <p id="wearing"></p>
+      </section>
+      <section class="craft">
+        <h2>Crafting <small id="stations"></small></h2>
+        <div id="recipes"></div>
+      </section>
+    </div>
+  </div>
+  <div id="held" hidden></div>
+
+  <div id="title" class="overlay">
+    <div class="box title-box">
+      <div id="title-cat" hidden></div>
+      <h1>Under<span>purr</span></h1>
+      <p class="tag">A curious cat. A world to dig into.</p>
+      <div class="buttons">
+        <button id="btn-continue" hidden>Continue</button>
+        <button id="btn-new">New world</button>
+        <button id="btn-controls">Controls</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="creator" class="overlay" hidden>
+    <div class="box creator-box">
+      <h2>Choose your cat</h2>
+      <div id="coats"></div>
+      <label class="name-row">Name
+        <input id="cat-name" maxlength="16" spellcheck="false" autocomplete="off">
+        <button id="btn-dice" type="button" title="Another name">Random</button>
+      </label>
+      <div class="buttons">
+        <button id="btn-back">Back</button>
+        <button id="btn-start">Start</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="menu" class="overlay" hidden>
+    <div class="box menu-box">
+      <h2>Paused</h2>
+      <button data-act="resume">Resume</button>
+      <button data-act="daynight" id="btn-daynight">Skip to night</button>
+      <button data-act="controls">Controls</button>
+      <button data-act="new">New world</button>
+      <button data-act="exit">Exit to game list</button>
+    </div>
+  </div>
+
+  <div id="death" class="overlay" hidden>
+    <div class="box menu-box">
+      <h2>One life down…</h2>
+      <p id="death-why"></p>
+      <p class="dim">Good thing cats have nine.</p>
+      <button id="btn-wake">Wake up</button>
+    </div>
+  </div>
+
+  <div id="dialog" class="overlay" hidden>
+    <div class="box dialog-box">
+      <h2 id="dialog-title"></h2>
+      <div id="dialog-body"></div>
+      <div id="dialog-buttons" class="buttons"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

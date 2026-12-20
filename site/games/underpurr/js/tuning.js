@@ -1,0 +1,129 @@
+// Every gameplay number lives here so movement and survival can be tuned in one place.
+// Units: pixels (1 tile = 16 px), seconds, pixels per second.
+export const TS = 16;               // tile size
+export const CHUNK_W = 32;          // tiles per chunk (horizontally)
+export const WORLD_H = 256;         // tiles, top to bottom
+export const WATER_Y = 97;          // valleys below this row fill with still water
+export const REACH = 3.5 * TS;      // how far the cat's paws reach (from its centre)
+
+export const CAT = {
+  w: 14, h: 10,                     // hitbox
+  // ground
+  walk: 72,                         // speed when a direction is first held
+  trot: 138,                        // speed after holding a direction for trotAfter
+  trotAfter: 0.4,
+  stepHop: 0.2,                     // eased step up when paddling out of water / pulling up a wall (seconds)…
+  stepArc: 3,                       // …its arc over the edge (px)
+  stepSlow: 0.6,                    // speed kept after a paddle step
+  // walking into a 1-block ledge: stop, crouch, jump up onto it, land, carry on
+  hopCrouch: 0.06,                  // wind-up (seconds), only when starting from (almost) standing
+  hopAir: 0.26,                     // in the air (at most; quicker when running)
+  hopAirMin: 0.18,
+  hopAheadMax: 30,                  // take off up to this far (px) before the step when running
+  hopLand: 0,                        // pause on landing (0: runs straight on)
+  hopApex: 5,                       // px above the ledge top at the highest point
+  hopForward: 12,                   // px moved onto the ledge
+  hopKeep: 1,                       // share of the speed picked up again after it
+  run: 210,                         // holding Shift
+  runAccel: 700,
+  accel: 520,                       // speeding up
+  decel: 900,                       // slowing down with no key held
+  turn: 1500,                       // slowing down when reversing (gives the skid)
+  // air
+  gravity: 1350,
+  fallGravity: 1.25,                // gravity multiplier while falling (snappier arcs)
+  jumpCutGravity: 2.6,              // gravity multiplier while rising with jump released
+  maxFall: 560,
+  jumpV: 380,                       // ≈ 3.3 tiles high when held
+  airAccel: 650,
+  airDrag: 260,
+  coyote: 0.10,                     // can still jump this long after leaving a ledge
+  jumpBuffer: 0.12,                 // a jump pressed this long before landing still happens
+  // pounce
+  chargeMax: 0.6,
+  pounceMin: 200,
+  pounceMax: 500,
+  pounceArc: 6,                     // the leap's arc peaks this many pixels above the higher end…
+  pounceArcPerPx: 0.1,              // …plus this much per pixel of horizontal distance
+  pounceSearchDown: 4,              // cursor over empty space: land on the ground up to this many blocks below
+  pounceAirControl: 0.2,
+  pounceLandKeep: 0.25,              // share of speed kept when landing from a pounce
+  rollTime: 0.42,                   // happy roll after catching something with a pounce
+  pounceGrace: 0.2,                 // can still pin a critter this long after landing
+  // paw swipe (left click)
+  swipeEvery: 0.35,                 // seconds between swipes while the button is held
+  swipeReach: 13,                   // paw point distance from the cat's centre
+  swipeRadius: 10,                  // how big the swipe's hit circle is
+  swipeShow: 0.22,                  // swipe animation length
+  // walls and trees
+  climbable: true,
+  slide: 22,                        // slow slide while clinging
+  slideTired: 80,                   // slide when out of stamina
+  slideFast: 150,                   // holding down
+  climbSpeed: 58,
+  stamina: 1.8,                     // seconds of climbing up a wall
+  wallJumpX: 175,
+  wallJumpY: 330,
+  wallJumpLock: 0.16,               // ignore steering this long after a wall jump
+  trunkSpeed: 62,                   // climbing tree trunks (no stamina: cats love trees)
+  // water (cats don't love water)
+  swimMax: 60,
+  swimUp: 110,
+  waterGravity: 0.3,
+  // landing
+  safeFall: 10,                     // tiles of fall with no damage: cats land on their feet
+  fallDamagePerTile: 0.8,           // half-hearts per tile above safeFall
+  landSquash: 0.12,
+};
+
+export const SURVIVAL = {
+  maxHp: 18,                        // half-hearts (9 hearts, nine lives)
+  maxHunger: 20,                    // half fish-bones (10 icons)
+  hungerPerSec: 20 / 480,           // empties in 8 minutes when resting
+  activeMul: { run: 2.4, trot: 1.7, climb: 2.2, swim: 2, dig: 1.4 },
+  pounceCost: 0.25,
+  swipeCost: 0.04,
+  starveEvery: 4,                   // lose half a heart this often when hunger is 0
+  regenAt: 16,                      // heal when hunger is at least this
+  regenEvery: 5,
+  sleepRegenEvery: 1.5,             // much faster while sleeping in a bed
+  regenCost: 0.6,
+  respawnHunger: 10,
+};
+
+export const CRITTERS = {
+  maxMice: 6, maxFish: 5,
+  spawnEvery: 2.5,
+  mouseWalk: 34, mouseFlee: 105,
+  noticeDist: 5 * TS,               // notices a cat moving normally
+  noticeStalk: 1.8 * TS,            // notices a crouching (stalking) cat
+  reaction: 0.3,                    // seconds before a mouse that noticed the cat runs
+  despawnDist: 70 * TS,
+  fishSpeed: 26,
+};
+
+export const DIG = {
+  // claw tiers: 0 bare paws, then each claw gear item gives a tier and a speed
+  bare: { tier: 0, speed: 1 },
+};
+
+export const AUTOSAVE_EVERY = 30;
+
+// Q: interact with things nearby
+export const INTERACT = {
+  reach: 2 * TS,                    // how close the cat must be (centre to centre)
+  scratchTime: 1.6,
+  eatTime: 1.3,                     // a meal: head down, chomp chomp (seconds)                 // seconds of scratching the post
+  sharpTime: 60,                    // sharpened claws last this long…
+  sharpBonus: 1.3,                  // …and dig this much faster
+  sleepClock: 12,                   // at night, time runs this many times faster while asleep
+};
+
+// One full day (sunrise → day → dusk → night → dawn), in seconds. Short for now.
+export const DAY_LENGTH = 180;
+export const LIGHT = {
+  nightDark: 0.72,                  // how dark the surface gets at full night
+  depthDark: 0.62,                  // how dark it gets deep underground
+  torchRadius: 76,                  // pixels of light around a torch
+  catSight: 46,                     // cats see a little in the dark
+};

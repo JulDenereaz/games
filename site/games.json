@@ -28,5 +28,20 @@
     "icon": "games/minesweeper/icon.svg",
     "accent": "#ef4444",
     "aspect": 1.6
+  },
+  {
+    "id": "underpurr",
+    "name": "Underpurr",
+    "category": "Sandbox",
+    "description": "Play as a curious cat: dig, climb, pounce on mice, craft claws and survive underground.",
+    "tags": [
+      "Survival",
+      "Crafting",
+      "Endless world"
+    ],
+    "path": "games/underpurr/",
+    "icon": "games/underpurr/icon.svg",
+    "accent": "#e6934a",
+    "aspect": 1.6
   }
 ]
