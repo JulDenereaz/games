@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Critters } from '../../site/games/underpurr/js/critters.js';
+import { Critters, noticeDistance } from '../../site/games/underpurr/js/critters.js';
 import { Drops } from '../../site/games/underpurr/js/drops.js';
 import { Survival } from '../../site/games/underpurr/js/survival.js';
 import { Inventory } from '../../site/games/underpurr/js/inventory.js';
-import { CAT, SURVIVAL } from '../../site/games/underpurr/js/tuning.js';
+import { CAT, SURVIVAL, CRITTERS as C } from '../../site/games/underpurr/js/tuning.js';
 import { arena, TS, B } from './helpers.mjs';
 
 // a cat-like box, as the host sees other players' cats
@@ -82,4 +82,33 @@ test('the satchel stacks items and reports what does not fit', () => {
   assert.equal(inv.remove(B.DIRT, 100), false, 'cannot take more than there is');
   const max = inv.max(B.DIRT);
   assert.equal(inv.add(B.DIRT, max * 40), max * 40 - (max * 36 - 6), 'the rest is returned when full');
+});
+
+// tall grass on the floor of an arena, columns a..b
+const grassy = (a, b) => (w) => { for (let x = a; x <= b; x++) w.set(x, 29, B.TALL_GRASS); };
+
+test('hidden in tall grass: critters notice a cat only from close by', () => {
+  const w = arena({ build: grassy(0, 10) });
+  const walking = (x) => fakeCat(x * TS, 30 * TS - CAT.h, { vx: 72 });
+  const open = noticeDistance(w, walking(20), C.noticeDist, C.noticeStalk);
+  const hidden = noticeDistance(w, walking(5), C.noticeDist, C.noticeStalk);
+  const creeping = noticeDistance(w, fakeCat(5 * TS, 30 * TS - CAT.h, { state: 'charge' }), C.noticeDist, C.noticeStalk);
+  const running = noticeDistance(w, fakeCat(5 * TS, 30 * TS - CAT.h, { vx: 200 }), C.noticeDist, C.noticeStalk);
+  assert.equal(open, C.noticeDist, 'walking in the open: seen from afar');
+  assert.ok(hidden < open / 2, `walking in the grass: seen much later (${hidden} < ${open})`);
+  assert.ok(creeping < hidden, `crouching in the grass: later still (${creeping})`);
+  assert.ok(running > hidden && running < open, `running through it rustles (${running})`);
+});
+
+test('a mouse keeps feeding while a cat walks up through the grass, and flees one in the open', () => {
+  for (const [grass, flees] of [[true, false], [false, true]]) {
+    const w = arena({ build: grass ? grassy(0, 30) : undefined });
+    const cr = new Critters(); cr.timer = 999;
+    const m = cr.make('mouse', 20 * TS, 30 * TS - 6, 10, 6, () => 0.5);
+    m.think = 999; m.dir = 0;
+    cr.list.push(m);
+    const cat = fakeCat(15 * TS, 30 * TS - CAT.h, { vx: 72 });      // 4 tiles away, walking
+    for (let i = 0; i < 30; i++) cr.update(1 / 60, w, [cat], () => 0.5);
+    assert.equal(m.flee > 0, flees, grass ? 'did not notice the hidden cat' : 'ran from the cat in the open');
+  }
 });

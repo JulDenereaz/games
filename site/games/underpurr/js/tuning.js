@@ -126,6 +126,10 @@ export const CRITTERS = {
   noticeDist: 5 * TS,               // notices a cat moving normally
   noticeStalk: 1.8 * TS,            // notices a crouching (stalking) cat
   reaction: 0.3,                    // seconds before a mouse that noticed the cat runs
+  // a cat in tall grass, flowers or reeds is hidden: noticed only this close when it creeps or
+  // keeps still, at noticeStalk when it walks, and at this share of noticeDist when it runs
+  noticeHidden: 0.8 * TS,
+  hiddenRunMul: 0.6,
   despawnDist: 70 * TS,
   fishSpeed: 26,
 };

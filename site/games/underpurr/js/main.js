@@ -8,7 +8,7 @@ import { item } from './items.js';
 import { World } from './world.js';
 import { findSpawn } from './worldgen.js';
 import { Cat } from './cat.js';
-import { Critters } from './critters.js';
+import { Critters, inCover } from './critters.js';
 import { Drops } from './drops.js';
 import { Survival } from './survival.js';
 import { Inventory } from './inventory.js';
@@ -351,6 +351,7 @@ function update(dt) {
     if (m.kind === 'mouse' && !cat.water) cat.startRoll();   // a pounce catch: happy roll
   }
   game.drops.update(dt, world, cats, (who, id, n) => (who === cat ? game.inv.add(id, n) : mp.give(who, id, n)));
+  if (inCover(world, cat)) hint('hide', 'Hidden in the tall grass: mice and birds only notice you up close. Creep or crouch to stay hidden.');
   const asleep = cat.state === 'sleep';
   survival.update(dt, cat.activity, cat.digging, asleep, cat.wet);
   if (cat.wet > 0 && !cat.water && torchNear(cat)) cat.wet = Math.max(0, cat.wet - dt / 6);   // a torch dries fur fast

@@ -1,8 +1,25 @@
 // Mice (in caves and on grass) and fish (in ponds). Mice notice a cat that moves normally from
-// far away, but a crouching, stalking cat only when it is very close. Pounce on them to catch them.
+// far away, but a crouching, stalking cat only when it is very close, and a cat hidden in tall
+// grass even later. Pounce on them to catch them.
 import { CRITTERS as C, TS, CAT } from './tuning.js';
 import { B, BLOCKS } from './blocks.js';
 import { moveX, moveY, grounded, boxFree } from './physics.js';
+
+// Is this cat hidden in plants (tall grass, flowers, reeds)? Its middle has to be in them.
+export function inCover(world, c) {
+  return BLOCKS[world.get(Math.floor(c.cx / TS), Math.floor((c.y + c.h - 3) / TS))].cover;
+}
+
+// How close a critter lets `cat` come before noticing it. `far` and `near`: distances for a cat
+// walking about in the open and for one crouching to stalk.
+export function noticeDistance(world, cat, far, near) {
+  const stalking = cat.state === 'charge', still = Math.abs(cat.vx) < 10 && cat.onGround;
+  if (inCover(world, cat)) {
+    if (stalking || still) return C.noticeHidden;
+    return Math.abs(cat.vx) > 100 ? far * C.hiddenRunMul : near;
+  }
+  return stalking ? near : still ? near * 1.6 : far;
+}
 
 export class Critters {
   constructor() { this.list = []; this.timer = 0; this.nextId = 1; }
@@ -21,7 +38,7 @@ export class Critters {
         if (d < dist) { cat = c; dx = ddx; dy = ddy; dist = d; }
       }
       if (!cat || cats.every((c) => Math.abs(m.x + m.w / 2 - c.cx) > C.despawnDist)) { m.dead = true; continue; }
-      if (m.kind === 'mouse') this.mouse(m, dt, world, cat, dist, dx, cat.state === 'charge', rand);
+      if (m.kind === 'mouse') this.mouse(m, dt, world, cat, dist, dx, rand);
       else this.fish(m, dt, world, rand);
       m.animT += dt;
       // caught by a pouncing cat (fish also by a cat splashing into the water from above)
@@ -50,8 +67,8 @@ export class Critters {
     return out;
   }
 
-  mouse(m, dt, world, cat, dist, dx, stalking, rand) {
-    const notice = stalking ? C.noticeStalk : (Math.abs(cat.vx) < 10 && cat.onGround ? C.noticeStalk * 1.6 : C.noticeDist);
+  mouse(m, dt, world, cat, dist, dx, rand) {
+    const notice = noticeDistance(world, cat, C.noticeDist, C.noticeStalk);
     // a mouse needs a moment to react, so a quick pounce can still land
     if (dist < notice) m.alert += dt; else m.alert = Math.max(0, m.alert - dt);
     if (m.alert > C.reaction && m.flee <= 0) { m.flee = 1.6 + rand(); m.dir = Math.sign(dx) || 1; }
