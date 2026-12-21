@@ -1,12 +1,22 @@
-name: Build & publish Docker image
+name: Docker image
 
+# Builds the image (nginx + the multiplayer relay) for linux/amd64 and arm64 and pushes it to
+# ghcr.io. Called by ci.yml (every push to main: `latest` and `sha-…`; pull requests: build only)
+# and by release.yml (a release: `vX.Y.Z` and `X.Y`).
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: Shown in the site's version.txt (a commit sha or vX.Y.Z)
+        type: string
+        required: true
+      release:
+        description: Tag the image with the release version
+        type: boolean
+        default: false
+      push:
+        type: boolean
+        default: true
 
 env:
   REGISTRY: ghcr.io
@@ -25,7 +35,7 @@ jobs:
       - uses: docker/setup-buildx-action@v3
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
+        if: inputs.push
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
@@ -38,14 +48,17 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha
-            type=ref,event=tag
+            type=raw,value=latest,enable=${{ !inputs.release }}
+            type=sha,enable=${{ !inputs.release }}
+            type=semver,pattern={{version}},value=${{ inputs.version }},enable=${{ inputs.release }}
+            type=semver,pattern=v{{version}},value=${{ inputs.version }},enable=${{ inputs.release }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.version }},enable=${{ inputs.release }}
 
-      - name: Compute version
+      - name: Version label
         id: version
         run: |
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then v="${GITHUB_REF_NAME}"; else v="${GITHUB_SHA::7}"; fi
+          v="${{ inputs.version }}"
+          case "$v" in v*) ;; *) v="${v::7}" ;; esac
           echo "value=$v" >> "$GITHUB_OUTPUT"
 
       - name: Build and push
@@ -53,7 +66,7 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name != 'pull_request' }}
+          push: ${{ inputs.push }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: VERSION=${{ steps.version.outputs.value }}
