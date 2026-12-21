@@ -242,7 +242,9 @@ export class Renderer {
 
     // tall grass, flowers and reeds again in front of the cats inside them, so they hide in it;
     // the blades rustle while a cat moves through
+    // (see-through enough that the player still sees their cat in there)
     const inPlants = [cat, ...(g.others || []).map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h, vx: o.vx ?? 0 }))];
+    v.globalAlpha = 0.6;
     for (const c of inPlants) {
       const ax = Math.floor(c.x / TS), bx = Math.floor((c.x + c.w - 1) / TS);
       const ay = Math.floor((c.y - 6) / TS), by = Math.floor((c.y + c.h - 1) / TS);
@@ -254,6 +256,7 @@ export class Renderer {
         plantSprite(v, name, tx * TS - cx, ty * TS - cy, sway);
       }
     }
+    v.globalAlpha = 1;
 
     // a meal on the ground in front of the cat, getting smaller with each bite
     if (cat.state === 'eat' && g.eating) {
