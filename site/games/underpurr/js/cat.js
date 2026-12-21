@@ -52,6 +52,7 @@ export class Cat {
     const wasWater = this.water;
     this.water = inWater(world, this.cx, this.cy);
     if (this.water !== wasWater && this.state !== 'trunk') this.events.push({ type: this.water ? 'splash' : 'unsplash', vx: this.vx, vy: this.vy });
+    if (this.water && !wasWater) this.vx *= T.waterEntryKeep;   // the splash takes some of the speed
     if (this.water) this.wet = 1;
     else this.wet = Math.max(0, this.wet - dt / T.dryTime);
 
@@ -108,12 +109,14 @@ export class Cat {
     const run = inp.held('run') && !this.water;
     const target = dir * (run ? T.run : trot ? T.trot : T.walk) * (this.water ? 0.55 : 1 - T.wetSlow * this.wet);
     if (this.water) {
-      // paddling: a leap into the water glides on and slows down gently (no sudden stop)
-      const cap = T.trot * 0.55;
-      if (Math.abs(this.vx) > cap) {
-        this.vx -= (this.vx - Math.sign(this.vx) * cap) * Math.min(1, T.waterDragX * dt);
-        if (dir && dir !== Math.sign(this.vx)) this.vx = approach(this.vx, 0, T.swimAccel * dt);
-      } else this.vx = dir ? approach(this.vx, target, T.swimAccel * dt) : approach(this.vx, 0, T.swimAccel * 0.6 * dt);
+      // paddling: a leap into the water is braked by it, gliding on a little way (no sudden stop),
+      // then the cat paddles at its own pace or floats still
+      const paddle = Math.abs(target);
+      const goal = dir === Math.sign(this.vx) ? Math.sign(this.vx) * paddle : 0;
+      if (Math.abs(this.vx) > paddle || !dir) {
+        this.vx -= (this.vx - goal) * Math.min(1, T.waterDragX * dt);
+        this.vx = approach(this.vx, goal, (dir ? T.swimAccel : T.swimAccel * 0.6) * dt * (dir && dir !== Math.sign(this.vx) ? 1 : 0.2));
+      } else this.vx = approach(this.vx, target, T.swimAccel * dt);
     } else if (wasGround) {
       if (dir && Math.sign(this.vx) === -dir && Math.abs(this.vx) > 40) { this.vx = approach(this.vx, 0, T.turn * dt); this.skidT = 0.12; }
       else if (this.rollT > 0) this.vx = approach(this.vx, 0, T.decel * 0.25 * dt);   // the roll carries on a bit

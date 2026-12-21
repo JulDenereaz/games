@@ -57,9 +57,26 @@ test('leaping into water glides on: no sudden stop, a splash, wet fur', () => {
   });
   assert.ok(entered, 'fell into the pond');
   assert.ok(splash && splash.vy > 100, 'a splash event with the fall speed');
-  assert.ok(entered.after > 0.7 * entered.vx, `still gliding 0.1 s later (${entered.vx.toFixed(0)} → ${entered.after.toFixed(0)})`);
+  assert.ok(entered.vx > 260 * T.waterEntryKeep - 20, `the splash takes only part of the speed (${entered.vx.toFixed(0)})`);
+  assert.ok(entered.after > 0.4 * entered.vx, `still gliding 0.1 s later (${entered.vx.toFixed(0)} → ${entered.after.toFixed(0)})`);
   assert.equal(cat.wet, 1);
-  assert.ok(Math.abs(cat.vx) <= T.trot * 0.55 + 5, `eased down to paddling speed in the end (${cat.vx.toFixed(0)})`);
+  assert.ok(Math.abs(cat.vx) < 1, `floats still in the end, with no key held (${cat.vx.toFixed(0)})`);
+});
+
+test('the water brakes a leap: a short glide, not a long drift', () => {
+  const w = arena({ build: (w) => { for (let x = 8; x <= 60; x++) { for (let y = FLOOR; y < FLOOR + 3; y++) w.set(x, y, B.WATER); w.set(x, FLOOR + 3, B.DIRT); } } });
+  for (const [held, maxTiles] of [[[], 2.5], [['right'], 4]]) {
+    const cat = new Cat(6 * TS, (FLOOR - 3) * TS);
+    cat.vx = 260; cat.vy = -100; cat.pouncing = true;
+    let x0 = null, at = null;
+    run(cat, w, keys(...held), 2, (c, i) => {
+      if (c.water && x0 === null) x0 = { x: c.x, i };
+      if (x0 && i === x0.i + 36) at = { x: c.x, vx: c.vx };   // 0.6 s in the water
+    });
+    const drift = (at.x - x0.x) / TS;
+    assert.ok(drift < maxTiles, `${held.join() || 'no key'}: drifted ${drift.toFixed(1)} tiles in 0.6 s`);
+    if (held.length) assert.ok(Math.abs(at.vx - T.trot * 0.55) < 10, `then paddles on (${at.vx.toFixed(0)})`);
+  }
 });
 
 test('a soaked cat standing still shakes the water off', () => {

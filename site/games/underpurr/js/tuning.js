@@ -73,7 +73,8 @@ export const CAT = {
   swimMax: 60,
   swimUp: 110,
   waterGravity: 0.3,
-  waterDragX: 2.2,                  // a leap into water glides on, losing this share of its extra speed per second…
+  waterEntryKeep: 0.7,              // a leap into water keeps this share of its speed through the splash…
+  waterDragX: 5,                    // …then glides on, losing this share of its extra speed per second…
   waterDragY: 6,                    // …and dives a little way before floating back up
   swimAccel: 300,
   // wet fur after a swim (or a splash): dries over dryTime; a wet cat is a bit slower and hungrier
