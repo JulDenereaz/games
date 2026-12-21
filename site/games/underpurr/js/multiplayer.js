@@ -13,14 +13,14 @@ import { Net, playerId } from './net.js';
 const r1 = (v) => Math.round(v * 10) / 10;
 
 // Own cat → a compact array: x, y, vx, vy, face, anim, state, draw offset, flags, wetness.
-function packCat(c) {
+export function packCat(c) {
   const flags = (c.pouncingNow ? 1 : 0) | (c.onGround ? 2 : 0) | (c.water ? 4 : 0);
   return [r1(c.x), r1(c.y), Math.round(c.vx), Math.round(c.vy), c.face, c.anim, c.state, r1(c.offY || 0), flags, Math.round((c.wet || 0) * 20) / 20];
 }
 
 // Another player's cat: its latest state (the host's critters and items react to it) and a short
 // history to draw it from.
-class RemoteCat {
+export class RemoteCat {
   constructor(id, name, coat) {
     Object.assign(this, { id, name, coat, w: T.w, h: T.h, x: 0, y: 0, vx: 0, vy: 0, face: 1, anim: 'stand', state: 'move', oy: 0,
       pouncingNow: false, onGround: true, water: false, wet: 0, fxWater: false, seen: false, buf: [], last: null });

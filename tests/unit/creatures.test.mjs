@@ -1,0 +1,85 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Critters } from '../../site/games/underpurr/js/critters.js';
+import { Drops } from '../../site/games/underpurr/js/drops.js';
+import { Survival } from '../../site/games/underpurr/js/survival.js';
+import { Inventory } from '../../site/games/underpurr/js/inventory.js';
+import { CAT, SURVIVAL } from '../../site/games/underpurr/js/tuning.js';
+import { arena, TS, B } from './helpers.mjs';
+
+// a cat-like box, as the host sees other players' cats
+const fakeCat = (x, y, extra = {}) => ({ x, y, w: CAT.w, h: CAT.h, vx: 0, vy: 0, state: 'move', onGround: true, water: false, pouncingNow: false,
+  get cx() { return this.x + this.w / 2; }, get cy() { return this.y + this.h / 2; }, ...extra });
+
+test('a mouse is caught by whichever cat pounces on it', () => {
+  const w = arena();
+  const cr = new Critters();
+  cr.timer = 999;                                              // no spawning
+  const m = cr.make('mouse', 20 * TS, 30 * TS - 6, 10, 6, Math.random);
+  cr.list.push(m);
+  const me = fakeCat(0, 30 * TS - CAT.h), friend = fakeCat(20 * TS - 2, 30 * TS - CAT.h, { pouncingNow: true });
+  const caught = cr.update(1 / 60, w, [me, friend], Math.random);
+  assert.equal(caught.length, 1);
+  assert.equal(caught[0].cat, friend);
+  assert.equal(caught[0].m.kind, 'mouse');
+  assert.equal(cr.list.length, 0);
+});
+
+test('critters far from every cat go away; near any cat they stay', () => {
+  const w = arena();
+  const cr = new Critters(); cr.timer = 999;
+  cr.list.push(cr.make('mouse', 0, 30 * TS - 6, 10, 6, Math.random));
+  cr.update(1 / 60, w, [fakeCat(2000 * TS, 0), fakeCat(10, 30 * TS - CAT.h)], Math.random);
+  assert.equal(cr.list.length, 1, 'kept: one cat is near');
+  cr.update(1 / 60, w, [fakeCat(2000 * TS, 0)], Math.random);
+  assert.equal(cr.list.length, 0, 'gone: no cat near');
+});
+
+test('an item on the ground goes to the nearest cat', () => {
+  const w = arena();
+  const d = new Drops();
+  d.spawn('fish', 1, 10 * TS, 30 * TS - 4, () => 0.5, { vx: 0, vy: 0, age: 1 });
+  const near = fakeCat(10 * TS - 7, 30 * TS - CAT.h), far = fakeCat(10 * TS - 30, 30 * TS - CAT.h);
+  const got = [];
+  for (let i = 0; i < 60; i++) d.update(1 / 60, w, [far, near], (cat, id, n) => { got.push([cat, id, n]); return 0; });
+  assert.equal(got.length, 1);
+  assert.equal(got[0][0], near);
+  assert.equal(got[0][1], 'fish');
+  assert.equal(d.list.length, 0);
+});
+
+test('an item that does not fit stays out for a while', () => {
+  const w = arena();
+  const d = new Drops();
+  d.spawn(B.DIRT, 5, 10 * TS, 30 * TS - 4, () => 0.5, { vx: 0, vy: 0, age: 1 });
+  const cat = fakeCat(10 * TS - 7, 30 * TS - CAT.h);
+  let calls = 0;
+  for (let i = 0; i < 60; i++) d.update(1 / 60, w, [cat], () => { calls++; return 2; });
+  assert.equal(calls, 1, 'one try, then it waits');
+  assert.equal(d.list[0].n, 2);
+});
+
+test('wet fur makes the cat hungrier', () => {
+  const dry = new Survival(), wet = new Survival();
+  for (let i = 0; i < 600; i++) { dry.update(1 / 60, null, false, false, 0); wet.update(1 / 60, null, false, false, 1); }
+  const lostDry = SURVIVAL.maxHunger - dry.hunger, lostWet = SURVIVAL.maxHunger - wet.hunger;
+  assert.ok(Math.abs(lostWet / lostDry - SURVIVAL.wetMul) < 0.01, `×${(lostWet / lostDry).toFixed(2)}`);
+});
+
+test('falls: free up to safeFall, then damage per tile', () => {
+  const s = new Survival();
+  assert.equal(s.fallDamage(CAT.safeFall), 0);
+  assert.ok(s.fallDamage(CAT.safeFall + 5) > 0);
+});
+
+test('the satchel stacks items and reports what does not fit', () => {
+  const inv = new Inventory();
+  assert.equal(inv.add(B.DIRT, 10), 0);
+  assert.equal(inv.count(B.DIRT), 10);
+  assert.equal(inv.slots.filter(Boolean).length, 1, 'one stack');
+  assert.ok(inv.remove(B.DIRT, 4));
+  assert.equal(inv.count(B.DIRT), 6);
+  assert.equal(inv.remove(B.DIRT, 100), false, 'cannot take more than there is');
+  const max = inv.max(B.DIRT);
+  assert.equal(inv.add(B.DIRT, max * 40), max * 40 - (max * 36 - 6), 'the rest is returned when full');
+});
