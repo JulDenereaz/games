@@ -5,6 +5,8 @@ that hosts several browser games behind one game picker.
 
 ```
 server/                   # multiplayer relay (Node + ws), proxied by nginx at /ws
+scripts/                  # commit message check, release script
+tests/                    # unit tests (node --test) and browser tests (Playwright)
 site/
 ├── index.html            # game picker (reads games.json)
 ├── games.json            # list of available games
@@ -24,6 +26,7 @@ site/
 ```sh
 docker run -d --name games -p 3012:8080 --restart unless-stopped ghcr.io/juldenereaz/games:latest
 # or: docker compose up -d
+# or a released version: ghcr.io/juldenereaz/games:v1.0.0 (see the GitHub releases and CHANGELOG.md)
 ```
 
 Open http://localhost:3012 (the container listens on 8080 internally; pick any free host port). Put it behind your reverse proxy for your domain. All paths are relative, so it also
@@ -36,10 +39,20 @@ and a long `proxy_read_timeout`; Caddy and Traefik do it by default).
 ### Local development
 
 ```sh
-cd server && npm install
-STATIC_DIR=../site PORT=3012 node relay.js     # serves the site and the relay: http://localhost:3012
-npm test                                       # relay tests
+npm install && npm install --prefix server     # dev tools (and the commit-msg hook), the relay's dependency
+npm run dev                                    # serves the site and the relay: http://localhost:3012
+npm test                                       # unit and relay tests
+npx playwright install chromium                # once, then:
+npm run test:e2e                               # browser tests (single player and multiplayer)
 ```
+
+### Commits and releases
+
+Commit messages look like `[feat] underpurr: nuzzle a friend's cat with Q` (types: `feat`, `fix`, `perf`,
+`refactor`, `style`, `docs`, `test`, `build`, `ci`, `chore`, `revert`); a hook and CI check them. Every push
+to `main` runs the tests and publishes `latest`, and keeps a **"[release] vX.Y.Z"** pull request up to date
+with the next version and changelog (feat → minor, fix → patch). Merging it tags the version, creates the
+GitHub release and publishes the `vX.Y.Z` image. Details in [CLAUDE.md](CLAUDE.md).
 
 ## Adding a game
 
@@ -47,8 +60,8 @@ npm test                                       # relay tests
 2. Add an entry to `site/games.json` (`aspect` = width/height of the frame it is shown in on the homepage).
    If the game has an "exit" action, have it call
    `window.parent.postMessage({ type: 'games:exit' }, location.origin)` when embedded.
-3. Push to `main`. GitHub Actions builds and publishes the image to `ghcr.io/juldenereaz/games`
-   (tagged `latest` and `sha-<commit>`; git tags `v*` also become image tags).
+3. Commit it as `[feat] <name>: add <Name>` and push to `main`. CI tests it and publishes the image to
+   `ghcr.io/juldenereaz/games` (`latest` and `sha-<commit>`); the next release PR picks it up as a feature.
 
 ## Solitaire
 
