@@ -483,6 +483,42 @@ function fishFrame(f) {
   return g;
 }
 
+// Birds: a sparrow (brown, streaked wings) and a robin (grey-brown with a red breast).
+// Poses: stand, peck (head down at the ground), fly0 (wings up), fly1 (wings down).
+const BIRD_COLS = {
+  sparrow: { back: P.bird1, wing: P.bird0, light: P.bird2, belly: P.birdBelly },
+  robin: { back: P.robinBack, wing: P.bird0, light: P.bird2, belly: P.robin },
+};
+function birdFrame(pose, c) {
+  const g = new Grid(12, 8), fly = pose.startsWith('fly'), peck = pose === 'peck';
+  const by = fly ? 4.5 : 5;
+  g.poly(peck ? [[3, 4.5], [0.5, 2], [1, 4.5]] : [[3, by], [0, by - 1.5], [0.5, by + 0.8]], c.wing);    // tail
+  g.ellipse(5.5, by, 3.3, fly ? 1.7 : 2, c.back);
+  g.ellipseOver(6.3, by + 0.9, 2.4, 1, c.belly);
+  const hx = peck ? 9 : 8.6, hy = peck ? 5.6 : fly ? 3.6 : 3.2;
+  g.ellipse(hx, hy, 1.8, 1.6, c.back);
+  g.ellipseOver(hx + 0.6, hy + 0.9, 1.1, 0.8, c.belly);
+  if (pose === 'fly0') { g.tri(3.5, 4, 7.5, 4, 4.5, 0, c.wing); g.tri(4.5, 3.5, 6.5, 3.5, 5, 1.5, c.light); }
+  else if (pose === 'fly1') { g.tri(3.5, 5, 7.5, 5, 5, 8, c.wing); g.tri(4.5, 5.5, 6.5, 5.5, 5.2, 7, c.light); }
+  else { g.ellipseOver(4.6, by - 0.4, 2.2, 1.1, c.wing); g.set(4, by - 1, c.light); }
+  if (!fly) { g.set(5, 7, P.beak); g.set(7, 7, P.beak); }
+  g.outline();
+  g.set(Math.round(hx + 0.4), Math.round(hy - 0.5), P.ink);                                  // eye
+  g.set(Math.round(hx + 2), Math.round(hy + 0.2), P.beak);                                    // beak
+  if (peck) g.set(Math.round(hx + 2), Math.round(hy + 1.2), P.beak);
+  return g;
+}
+function birdItem() {
+  const g = new Grid(16, 16), c = BIRD_COLS.sparrow;
+  g.poly([[4, 10], [0.5, 8], [1, 11.5]], c.wing);
+  g.ellipse(8, 10.5, 5, 3, c.back); g.ellipseOver(8.5, 12, 4, 1.4, c.belly);
+  g.ellipseOver(7, 9.5, 3.2, 1.4, c.wing);
+  g.ellipse(12.5, 9, 2.2, 2, c.back);
+  g.outline();
+  g.set(13, 8, P.ink); g.set(15, 9, P.beak);
+  return g;
+}
+
 // ---------------------------------------------------------------------------------------------
 // The cat (24×24 cells, facing right, ground line at y = 23). A ginger tabby.
 
@@ -849,7 +885,11 @@ export function buildArt(coat = COATS.ginger) {
   add('stoneClaws', claws(P.stone1, P.stone2, P.stone3, P.wood1));
   add('copperClaws', claws(P.copper1, P.copper2, P.copper3, P.red1));
   add('ironClaws', claws(P.iron1, P.iron2, P.iron3, P.water1));
-  add('mouseItem', mouseItem()); add('fishItem', fishItem());
+  add('mouseItem', mouseItem()); add('fishItem', fishItem()); add('birdItem', birdItem());
+  for (const [sp, cols] of Object.entries(BIRD_COLS)) for (const pose of ['stand', 'peck', 'fly0', 'fly1']) {
+    const g = birdFrame(pose, cols);
+    add(`${sp}_${pose}R`, g); add(`${sp}_${pose}L`, g.flipX());
+  }
   for (let f = 0; f < 3; f++) { add('heart' + f, heart(f)); add('bone' + f, bone(f)); }
   for (let f = 0; f < 2; f++) {
     const m = mouseFrame(f), fi = fishFrame(f);

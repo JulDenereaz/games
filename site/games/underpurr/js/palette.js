@@ -23,7 +23,7 @@ export const P = {
   fur0: '#7a3a1e', fur1: '#bf672a', fur2: '#e6934a', fur3: '#f6bf78',
   cream: '#fbe7c6', pink: '#e79a8f', eye: '#9bcf55',
   mouse1: '#8c7f7a', mouse2: '#b5a9a0', fish1: '#4f8fb0', fish2: '#9fd1da', fishFin: '#e68a48',
-  bird0: '#5a3b2a', bird1: '#8d6243', bird2: '#c69c6d', birdBelly: '#ead7b5', beak: '#e8a23a', robin: '#d0583a',
+  bird0: '#5a3b2a', bird1: '#8d6243', bird2: '#c69c6d', birdBelly: '#ead7b5', beak: '#e8a23a', robin: '#d0583a', robinBack: '#77675d',
   red0: '#8e2f2f', red1: '#d24f43', red2: '#f08a6e',
   flame1: '#e8742f', flame2: '#f6b94a', flame3: '#fff0b0',
 

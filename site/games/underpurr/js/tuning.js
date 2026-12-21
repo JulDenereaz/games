@@ -134,6 +134,22 @@ export const CRITTERS = {
   fishSpeed: 26,
 };
 
+// Birds: pecking on the ground, perched on tree tops, or flying over. Warier than mice: they
+// notice a cat further off and take off quicker, so stalk them through the tall grass.
+export const BIRDS = {
+  max: 4,                           // per cat
+  share: 0.45,                      // share of spawn attempts that try for a bird
+  noticeDist: 6.5 * TS,
+  noticeStalk: 2.2 * TS,
+  reaction: 0.18,
+  hop: 42, hopUp: 95,               // a hop along the ground (px/s)
+  fly: 62,                          // cruising speed…
+  flee: 120,                        // …and taking off in a fright, climbing at `climb`
+  climb: 95,
+  altitude: [5, 10],                // tiles above the ground when cruising
+  landEvery: 4,                     // a flying bird looks for somewhere to land about this often (s)
+};
+
 export const DIG = {
   // claw tiers: 0 bare paws, then each claw gear item gives a tier and a speed
   bare: { tier: 0, speed: 1 },

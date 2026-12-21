@@ -49,7 +49,7 @@ const mp = new Multiplayer(game, {
   enterGuest, applySets, toggleDayNight, booped,
   caught: (kind, pounce) => {
     caught({ kind, x: game.cat.cx, y: game.cat.cy });
-    if (pounce && kind === 'mouse' && !game.cat.water) game.cat.startRoll();
+    if (pounce && kind !== 'fish' && !game.cat.water) game.cat.startRoll();
   },
   record: () => ({ cat: game.cat.serialize(), inv: invForSave(), surv: game.survival.serialize(), spawn: game.spawn, coat: game.coat, name: game.catName }),
   closed: onRoomClosed,
@@ -348,7 +348,7 @@ function update(dt) {
   for (const { m, cat: who } of game.critters.update(dt, world, cats, rand)) {
     if (who !== cat) { mp.remoteCaught(who, m); continue; }
     caught(m);
-    if (m.kind === 'mouse' && !cat.water) cat.startRoll();   // a pounce catch: happy roll
+    if (m.kind !== 'fish' && !cat.water) cat.startRoll();   // a pounce catch: happy roll
   }
   game.drops.update(dt, world, cats, (who, id, n) => (who === cat ? game.inv.add(id, n) : mp.give(who, id, n)));
   if (inCover(world, cat)) hint('hide', 'Hidden in the tall grass: mice and birds only notice you up close. Creep or crouch to stay hidden.');
@@ -497,10 +497,10 @@ function updatePrompt() {
 }
 
 function caught(m) {
-  const id = m.kind === 'mouse' ? 'mouse' : 'fish';
+  const id = m.kind;                                        // 'mouse', 'fish' or 'bird': also the item
   const left = game.inv.add(id, 1);
   if (left) game.drops.spawn(id, 1, m.x, m.y, rand);
-  ui.toast(m.kind === 'mouse' ? 'Caught a mouse!' : 'Caught a fish!', 1500);
+  ui.toast(`Caught a ${m.kind}!`, 1500);
   hint('eat', 'Select the food in your hotbar and press F (or right-click) to eat it.');
 }
 

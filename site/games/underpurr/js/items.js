@@ -14,6 +14,7 @@ export const ITEMS = {
   ironClaws: { name: 'Iron claws', sprite: 'ironClaws', claw: { tier: 4, speed: 4.5 }, stack: 1 },
   mouse: { name: 'Mouse', sprite: 'mouseItem', food: 6 },
   fish: { name: 'Fish', sprite: 'fishItem', food: 8 },
+  bird: { name: 'Bird', sprite: 'birdItem', food: 7 },
 };
 
 const PLACEABLE = new Set([B.DIRT, B.STONE, B.SAND, B.LOG, B.LEAVES, B.PLANKS, B.COBBLE,

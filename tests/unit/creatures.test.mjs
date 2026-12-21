@@ -4,8 +4,9 @@ import { Critters, noticeDistance } from '../../site/games/underpurr/js/critters
 import { Drops } from '../../site/games/underpurr/js/drops.js';
 import { Survival } from '../../site/games/underpurr/js/survival.js';
 import { Inventory } from '../../site/games/underpurr/js/inventory.js';
-import { CAT, SURVIVAL, CRITTERS as C } from '../../site/games/underpurr/js/tuning.js';
+import { CAT, SURVIVAL, CRITTERS as C, BIRDS } from '../../site/games/underpurr/js/tuning.js';
 import { arena, TS, B } from './helpers.mjs';
+import { biomeAt } from '../../site/games/underpurr/js/worldgen.js';
 
 // a cat-like box, as the host sees other players' cats
 const fakeCat = (x, y, extra = {}) => ({ x, y, w: CAT.w, h: CAT.h, vx: 0, vy: 0, state: 'move', onGround: true, water: false, pouncingNow: false,
@@ -111,4 +112,62 @@ test('a mouse keeps feeding while a cat walks up through the grass, and flees on
     for (let i = 0; i < 30; i++) cr.update(1 / 60, w, [cat], () => 0.5);
     assert.equal(m.flee > 0, flees, grass ? 'did not notice the hidden cat' : 'ran from the cat in the open');
   }
+});
+
+// a sparrow pecking on the arena floor at column tx
+function groundBird(cr, w, tx) {
+  const b = cr.makeBird(w, tx * TS + 4, 30 * TS - 6, 'ground', () => 0.5);
+  b.think = 999;
+  cr.list.push(b);
+  return b;
+}
+
+test('a bird pecking on the ground flies off from a cat walking up in the open, not from one in the grass', () => {
+  for (const grass of [false, true]) {
+    const w = arena({ build: grass ? grassy(0, 30) : undefined });
+    const cr = new Critters(); cr.timer = 999;
+    const b = groundBird(cr, w, 20);
+    const cat = fakeCat(16 * TS, 30 * TS - CAT.h, { vx: 72 });          // 4 tiles away, walking
+    let y0 = b.y;
+    for (let i = 0; i < 60; i++) cr.update(1 / 60, w, [cat], () => 0.5);
+    if (grass) { assert.equal(b.mode, 'ground', 'kept pecking'); assert.equal(b.y, y0); }
+    else { assert.equal(b.mode, 'fly', 'took off'); assert.ok(b.y < y0 - TS, 'and flew up'); assert.ok(b.x > 20 * TS, 'away from the cat'); }
+  }
+});
+
+test('a pounce catches a bird before it can take off', () => {
+  const w = arena();
+  const cr = new Critters(); cr.timer = 999;
+  const b = groundBird(cr, w, 20);
+  const cat = fakeCat(20 * TS - 6, 30 * TS - CAT.h - 4, { pouncingNow: true, onGround: false });
+  const caught = cr.update(1 / 60, w, [cat], () => 0.5);
+  assert.equal(caught.length, 1);
+  assert.equal(caught[0].m.kind, 'bird');
+});
+
+test('a flying bird keeps above the land and comes down to land somewhere', () => {
+  const w = arena({ x0: -10, x1: 200 });
+  const cr = new Critters(); cr.timer = 999;
+  const b = cr.makeBird(w, 0, 22 * TS, 'fly', Math.random);
+  b.dir = 1;
+  cr.list.push(b);
+  const cat = fakeCat(60 * TS, 200 * TS);                              // deep underground: near enough to keep the bird, out of its sight
+  let landed = false;
+  for (let i = 0; i < 60 * 30 && !landed; i++) {
+    cr.update(1 / 60, w, [cat], Math.random);
+    assert.ok(b.y < 30 * TS, 'never in the ground');
+    landed = b.mode === 'ground';
+  }
+  assert.ok(landed, 'landed on the ground');
+  assert.equal(b.y, 30 * TS - b.h, 'standing on the floor');
+});
+
+test('birds come along with mice and fish', () => {
+  const w = arena({ x0: -60, x1: 60 });
+  const cr = new Critters();
+  const cat = fakeCat(0, 30 * TS - CAT.h);
+  for (let i = 0; i < 200; i++) cr.trySpawn(w, [cat], Math.random);
+  const birds = cr.list.filter((m) => m.kind === 'bird');
+  assert.ok(birds.length > 0 && birds.length <= BIRDS.max, `some birds (${birds.length})`);
+  for (const b of birds) assert.equal(b.species, biomeAt(Math.floor(b.x / TS), w.seed) === 'snow' ? 'robin' : 'sparrow', 'robins in the snow, sparrows elsewhere');
 });
