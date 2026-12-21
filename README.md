@@ -1,8 +1,10 @@
 # Games
 
-A single Docker container (nginx, static files) that hosts several browser games behind one game picker.
+A single Docker container (nginx for the static files, plus a small Node WebSocket relay for multiplayer)
+that hosts several browser games behind one game picker.
 
 ```
+server/                   # multiplayer relay (Node + ws), proxied by nginx at /ws
 site/
 ├── index.html            # game picker (reads games.json)
 ├── games.json            # list of available games
@@ -25,7 +27,19 @@ docker run -d --name games -p 3012:8080 --restart unless-stopped ghcr.io/juldene
 ```
 
 Open http://localhost:3012 (the container listens on 8080 internally; pick any free host port). Put it behind your reverse proxy for your domain. All paths are relative, so it also
-works under a sub-path such as `https://example.com/games/`. The health check is at `/healthz`.
+works under a sub-path such as `https://example.com/games/`. The health check is at `/healthz` (and the relay's at `/ws/healthz`).
+
+Multiplayer needs WebSocket connections to `/ws`: if your reverse proxy sits in front, let it pass the upgrade
+headers through (nginx: `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`,
+and a long `proxy_read_timeout`; Caddy and Traefik do it by default).
+
+### Local development
+
+```sh
+cd server && npm install
+STATIC_DIR=../site PORT=3012 node relay.js     # serves the site and the relay: http://localhost:3012
+npm test                                       # relay tests
+```
 
 ## Adding a game
 
@@ -75,6 +89,14 @@ A 2D pixel-art survival sandbox where you play a cat.
 - Day/night cycle (3 minutes a day for now): dusk and dawn colours, stars and moon, dark nights where
   torches and the cat's own night sight light things up. `N` (or the pause menu) skips to night/day
 - Saved in the browser (IndexedDB): only the blocks you changed, plus the cat and its satchel
+- **Play with friends**: on the title screen or in the pause menu. *Host my world* gives a room code (`PURR-7K2Q`,
+  with a Copy button and a badge at the top of the screen); friends choose *Join a friend* and paste it, picking a cat
+  first if they don't have one. Up to 8 cats.
+  The host's browser runs the world: block changes, time of day, mice and fish, and items on the ground; each player
+  moves their own cat and keeps their own satchel, hunger and hearts. Nights fly by only when every cat sleeps.
+  The host's save remembers each friend's cat (satchel, position, bed) for next time; a guest's own world is never
+  touched. In multiplayer the world doesn't pause behind the menu. The game ends when the host closes it.
+  No anti-cheat: it's for friends. Code: `js/net.js` (connection), `js/multiplayer.js` (sync), `server/relay.js`
 - The whole look comes from one palette in `js/palette.js`; all sprites are drawn by `js/art.js` at start-up.
   Movement and survival numbers are all in `js/tuning.js`; `F3` shows a debug view
 

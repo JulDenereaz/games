@@ -17,6 +17,7 @@ import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { boxFree } from './physics.js';
 import { loadSave, writeSave, clearSave } from './save.js';
+import { Multiplayer, NetCritters, NetDrops } from './multiplayer.js';
 
 const STEP = 1 / 60;
 const $ = (id) => document.getElementById(id);
@@ -36,11 +37,24 @@ const game = {
   critters: new Critters(), drops: new Drops(),
   dig: { target: null, progress: 0 }, aim: { x: 0, y: 0 },
   time: 0, clock: 0.08, seed: 0, coat: 'ginger', catName: 'Mochi', sharpT: 0, sleptAtNight: false, spawn: null, debug: false, paused: true, hints: {}, saveT: 0,
+  guestSaves: {},     // multiplayer: friends' cats in this world, by player id
 };
 const ui = new UI(game);
 window.underpurr = game; // handy in the browser console
 window.underpurrRenderer = renderer;
 game.inv.onChange = () => ui.renderPanel();
+const mp = new Multiplayer(game, {
+  toast: (text, ms) => ui.toast(text, ms),
+  enterGuest, applySets, toggleDayNight,
+  caught: (kind, pounce) => {
+    caught({ kind, x: game.cat.cx, y: game.cat.cy });
+    if (pounce && kind === 'mouse' && !game.cat.water) game.cat.startRoll();
+  },
+  record: () => ({ cat: game.cat.serialize(), inv: invForSave(), surv: game.survival.serialize(), spawn: game.spawn, coat: game.coat, name: game.catName }),
+  closed: onRoomClosed,
+  changed: updateRoomUI,
+});
+game.mp = mp;
 
 // ------------------------------------------------------------------------------------------
 // World setup
@@ -70,6 +84,7 @@ function newWorld(coat = 'ginger', name = 'Mochi') {
   game.spawn = null;
   game.eating = null;
   game.hints = {};
+  game.guestSaves = {};
   game.time = 0;
   game.clock = 0.08;
   placeCatAt(spawnPoint());
@@ -92,20 +107,29 @@ function loadWorld(s) {
   game.spawn = s.spawn || null;
   game.eating = null;
   game.hints = s.hints || {};
+  game.guestSaves = s.guests || {};
   game.time = s.time || 0;
   game.clock = s.clock ?? 0.08;
   renderer.follow(game.cat, 0, true);
 }
 
+// a meal in progress is saved as still in the satchel
+function invForSave() {
+  if (!game.eating) return game.inv.serialize();
+  game.inv.add(game.eating.id, 1);
+  const inv = game.inv.serialize();
+  game.inv.remove(game.eating.id, 1);
+  return inv;
+}
+
 function save() {
   if (!game.world) return;
-  // a meal in progress is saved as still in the satchel
-  let inv = game.inv.serialize();
-  if (game.eating) { game.inv.add(game.eating.id, 1); inv = game.inv.serialize(); game.inv.remove(game.eating.id, 1); }
+  // a guest's cat is kept in the host's save; the guest's own world stays as it was
+  if (mp.isGuest) return mp.sendGuestSave();
   writeSave({
     v: 1, seed: game.seed, edits: game.world.serializeEdits(), cat: game.cat.serialize(),
-    surv: game.survival.serialize(), inv, spawn: game.spawn,
-    hints: game.hints, time: game.time, clock: game.clock, coat: game.coat, name: game.catName,
+    surv: game.survival.serialize(), inv: invForSave(), spawn: game.spawn,
+    hints: game.hints, time: game.time, clock: game.clock, coat: game.coat, name: game.catName, guests: game.guestSaves,
   });
 }
 
@@ -189,7 +213,7 @@ function canPlace(id, tx, ty) {
   else if (!filled(tx - 1, ty) && !filled(tx + 1, ty) && !filled(tx, ty - 1) && !filled(tx, ty + 1) && !world.wall(tx, ty)) return false;
   if (BLOCKS[id].solid) {
     const x = tx * TS, y = ty * TS;
-    if (x < cat.x + cat.w && x + TS > cat.x && y < cat.y + cat.h && y + TS > cat.y) return false;
+    for (const c of [cat, ...mp.remotes.values()]) if (x < c.x + c.w && x + TS > c.x && y < c.y + c.h && y + TS > c.y) return false;
   }
   return true;
 }
@@ -280,7 +304,7 @@ function update(dt) {
   game.clock = (game.clock + dt / DAY_LENGTH) % 1;
   game.aim = renderer.toWorld(input.mouse.x, input.mouse.y);
   cat.digging = false;
-  if (!ui.panelOpen) updateHands(dt);
+  if (!ui.panelOpen && !game.paused) updateHands(dt);
   else game.dig.target = null;
   if (game.swipeFx) { game.swipeFx.t -= dt; if (game.swipeFx.t <= 0) game.swipeFx = null; }
 
@@ -306,17 +330,21 @@ function update(dt) {
     } else if (e.type === 'pounce') survival.hunger = Math.max(0, survival.hunger - SURVIVAL.pounceCost * (0.5 + e.k));
   }
 
-  for (const m of game.critters.update(dt, world, cat, rand)) {
+  // in multiplayer the host's critters and items react to every cat (a guest only draws them)
+  const cats = [cat, ...mp.simCats()];
+  for (const { m, cat: who } of game.critters.update(dt, world, cats, rand)) {
+    if (who !== cat) { mp.remoteCaught(who, m); continue; }
     caught(m);
     if (m.kind === 'mouse' && !cat.water) cat.startRoll();   // a pounce catch: happy roll
   }
-  game.drops.update(dt, world, cat, (id, n) => game.inv.add(id, n));
+  game.drops.update(dt, world, cats, (who, id, n) => (who === cat ? game.inv.add(id, n) : mp.give(who, id, n)));
   const asleep = cat.state === 'sleep';
   survival.update(dt, cat.activity, cat.digging, asleep);
   game.sharpT = Math.max(0, game.sharpT - dt);
-  // asleep at night: time flies until morning, then the cat wakes up by itself
+  // asleep at night: time flies until morning (in multiplayer once every cat sleeps; the host keeps
+  // the clock), then the cat wakes up by itself
   if (asleep && game.sleptAtNight) {
-    game.clock = (game.clock + (dt * (INTERACT.sleepClock - 1)) / DAY_LENGTH) % 1;
+    if (!mp.isGuest && (!mp.active || mp.allOthersAsleep())) game.clock = (game.clock + (dt * (INTERACT.sleepClock - 1)) / DAY_LENGTH) % 1;
     if (!isNight(game.clock) && game.clock < 0.3) { cat.state = 'move'; game.sleptAtNight = false; ui.toast(`Good morning, ${game.catName}! Well rested.`, 1800); }
   }
   updatePrompt();
@@ -326,6 +354,7 @@ function update(dt) {
 
   game.saveT += dt;
   if (game.saveT >= AUTOSAVE_EVERY) { game.saveT = 0; save(); }
+  mp.update(dt);
   input.endStep();
 }
 
@@ -366,7 +395,7 @@ function interact() {
     cat.startBusy('sleep', mid, cat.face);
     game.spawn = { tx: t.tx, ty: t.ty };
     game.sleptAtNight = isNight(game.clock);
-    ui.toast(game.sleptAtNight ? 'Zzz… sleeping until morning.' : 'A little nap. Zzz…', 1600);
+    ui.toast(!game.sleptAtNight ? 'A little nap. Zzz…' : mp.active && !mp.allOthersAsleep() ? 'Zzz… The night flies by once every cat is asleep.' : 'Zzz… sleeping until morning.', 2200);
   }
 }
 
@@ -391,6 +420,7 @@ function caught(m) {
 }
 
 function die() {
+  if (!$('death').hidden) return;         // in multiplayer the world keeps going while you are down
   game.paused = true;
   const why = game.survival.lastCause === 'hunger' ? 'You were too hungry to go on.' : 'That fall was too much, even landing on your feet.';
   $('death-why').textContent = why;
@@ -425,7 +455,7 @@ function frameKeys() {
   if (input.consume('interact')) interact();
   if (input.consume('drop')) {
     const s = game.inv.selected();
-    if (s) { const id = game.inv.takeSelected(1); game.drops.spawn(id, 1, game.cat.cx + game.cat.face * 14, game.cat.y, rand); game.drops.list.at(-1).vx = game.cat.face * 90; game.drops.list.at(-1).age = -0.6; }
+    if (s) { const id = game.inv.takeSelected(1); game.drops.spawn(id, 1, game.cat.cx + game.cat.face * 14, game.cat.y, rand, { vx: game.cat.face * 90, age: -0.6 }); }
   }
 }
 
@@ -453,6 +483,7 @@ const showControls = () => ui.dialog('Controls', CONTROLS, [['Got it', true]]);
 
 // For now: jump straight to night (or back to morning).
 function toggleDayNight() {
+  if (mp.isGuest) { mp.requestDayNight(); ui.toast('Asked the host to change the time of day.', 1400); return; }
   game.clock = isNight(game.clock) ? 0.02 : 0.58;
   ui.toast(isNight(game.clock) ? 'Night falls…' : 'Good morning!', 1200);
   updateDayNightButton();
@@ -488,7 +519,10 @@ async function confirmNewWorld() {
 const NAMES = ['Mochi', 'Biscuit', 'Pumpkin', 'Luna', 'Miso', 'Pixel', 'Tofu', 'Clementine', 'Pepper', 'Nori', 'Waffles', 'Juniper'];
 let pickedCoat = 'ginger';
 
-function openCreator() {
+// `then`: what to do once the cat is chosen ({ then: 'host' } or { then: 'join', code })
+let creatorThen = null;
+function openCreator(then = null) {
+  creatorThen = then;
   $('menu').hidden = true;
   $('title').hidden = true;
   game.paused = true;
@@ -507,16 +541,28 @@ function openCreator() {
 
 async function startNewWorld() {
   $('creator').hidden = true;
+  const then = creatorThen;
+  creatorThen = null;
+  if (then?.then === 'join') {
+    // joining a friend: this cat goes to their world (this browser's own save is left alone)
+    game.coat = COATS[pickedCoat] ? pickedCoat : 'ginger';
+    game.catName = $('cat-name').value.trim().slice(0, 16) || 'Mochi';
+    buildArt(COATS[game.coat]);
+    return joinGame(then.code, true);
+  }
   await clearSave();
   newWorld(pickedCoat, $('cat-name').value.trim().slice(0, 16));
+  game.hasSave = true;
   save();
   resume();
+  if (then?.then === 'host') hostGame();
 }
 
 $('btn-start').addEventListener('click', startNewWorld);
 $('cat-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') startNewWorld(); });
 $('btn-dice').addEventListener('click', () => { $('cat-name').value = NAMES[Math.floor(Math.random() * NAMES.length)]; });
 $('btn-back').addEventListener('click', () => {
+  creatorThen = null;
   $('creator').hidden = true;
   $('title').hidden = false;
 });
@@ -534,15 +580,19 @@ $('menu').addEventListener('click', async (e) => {
   if (act === 'resume') resume();
   if (act === 'daynight') { toggleDayNight(); resume(); }
   if (act === 'controls') showControls();
+  if (act === 'friends') openFriends();
   if (act === 'new') confirmNewWorld();
   if (act === 'exit') {
     save();
+    if (mp.active) mp.leave();
     if (window.parent !== window) window.parent.postMessage({ type: 'games:exit' }, location.origin);
     else ui.toast('Saved. You can close this tab.');
   }
 });
 
 $('btn-controls').addEventListener('click', showControls);
+$('btn-friends').addEventListener('click', openFriends);
+$('room').addEventListener('click', async () => { if (await copyText(mp.code)) ui.toast(`Copied ${mp.code}`, 1200); });
 $('btn-new').addEventListener('click', async () => {
   if (!$('btn-continue').hidden) return confirmNewWorld();
   openCreator();
@@ -553,6 +603,155 @@ addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 addEventListener('pagehide', save);
 
 // ------------------------------------------------------------------------------------------
+// Multiplayer: host this world or join a friend's with a room code
+
+const escHTML = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const t = document.createElement('textarea');           // older browsers, plain http
+  t.value = text; document.body.appendChild(t); t.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  t.remove();
+  return ok;
+}
+
+function openFriends() {
+  if (mp.active) return showRoom();
+  ui.dialog('Play with friends', `<div class="mp">
+    <section><h3>Host this world</h3>
+      <p class="dim">Get a room code to send to your friends. They join your world with their own cat; the game stays open while you play.</p>
+      <button id="mp-host">Host my world</button></section>
+    <section><h3>Join a friend</h3>
+      <p class="dim">Paste the code your friend sent you.</p>
+      <div class="row"><input id="mp-code" placeholder="PURR-XXXX" maxlength="12" spellcheck="false" autocomplete="off"><button id="mp-join">Join</button></div>
+      <p id="mp-err" class="err"></p></section>
+  </div>`, [['Close', false]]);
+  const join = () => {
+    const code = $('mp-code').value.trim();
+    if (code.replace(/[^a-z0-9]/gi, '').replace(/^purr/i, '').length < 4) { $('mp-err').textContent = 'Enter the code your friend sent you (like PURR-7K2Q).'; return; }
+    $('dialog').hidden = true;
+    joinGame(code);
+  };
+  $('mp-host').onclick = () => { $('dialog').hidden = true; hostGame(); };
+  $('mp-join').onclick = join;
+  $('mp-code').onkeydown = (e) => { if (e.key === 'Enter') join(); };
+  setTimeout(() => $('mp-code').focus());
+}
+
+async function hostGame() {
+  if (!game.hasSave) return openCreator({ then: 'host' });
+  try { await mp.host(); } catch (e) { return ui.dialog('Could not start the game', `<p>${escHTML(e.message)}</p>`, [['OK', true]]); }
+  save();
+  if (!$('title').hidden) resume();
+  showRoom(true);
+}
+
+async function joinGame(code, chosen = false) {
+  if (!game.hasSave && !chosen) return openCreator({ then: 'join', code });
+  if (game.hasSave && !mp.active) save();      // leave your own world as it was
+  ui.toast('Joining…', 4000);
+  try { await mp.join(code); } catch (e) {
+    if ($('menu').hidden && game.paused) $('title').hidden = false;
+    return ui.dialog('Could not join', `<p>${escHTML(e.message)}</p>`, [['OK', true]]);
+  }
+  $('menu').hidden = true; $('death').hidden = true; $('title').hidden = true;
+  ui.closeInventory();
+  resume();
+  ui.toast(`Joined ${mp.code}! Say hi to your friends.`, 2600);
+}
+
+async function showRoom(fresh = false) {
+  const who = [...mp.players.values()].map((p) =>
+    `<span><img src="${catPreviewURL(COATS[p.coat] || COATS.ginger, 'sit', 2)}" alt="">${escHTML(p.name)}</span>`).join('');
+  const intro = mp.isHost
+    ? (fresh ? 'Your world is open! Send this code to your friends: they choose <b>Play with friends</b> and paste it.' : 'Send this code to your friends: they choose <b>Play with friends</b> and paste it.')
+    : 'You are playing in a friend\'s world.';
+  const act = await new Promise((resolve) => {
+    ui.dialog(mp.isHost ? 'Invite friends' : 'Players', `<div class="mp">
+      <p>${intro}</p>
+      <div class="row"><span class="code">${escHTML(mp.code)}</span><button id="mp-copy">Copy</button></div>
+      <div class="who">${who}</div>
+      ${mp.isHost ? '<p class="dim">The game ends for everyone when you close it. Your friends\' cats are kept in your world for next time.</p>' : ''}
+    </div>`, [[mp.isHost ? 'Stop hosting' : 'Leave game', 'leave'], ['Close', 'close']]).then(resolve);
+    $('mp-copy').onclick = async () => { if (await copyText(mp.code)) { $('mp-copy').textContent = 'Copied!'; } };
+  });
+  if (act !== 'leave') return;
+  if (mp.isGuest) { mp.leave(); location.reload(); return; }
+  mp.leave();
+  save();
+  ui.toast('Stopped hosting: your world is yours alone again.', 2200);
+}
+
+// The host closed the game, or the connection dropped.
+async function onRoomClosed(reason, wasGuest) {
+  if (!wasGuest) { ui.toast('Lost the connection to the game server: your friends were disconnected.', 4000); return; }
+  const why = reason === 'host-left' ? 'The host closed the game.' : 'The connection to the game was lost.';
+  await ui.dialog(reason === 'host-left' ? 'The game is over' : 'Disconnected', `<p>${why} Your cat is kept in their world for next time, and your own world is waiting for you.</p>`, [['Back to my world', true]]);
+  location.reload();
+}
+
+// The guest's view of the host's world.
+function enterGuest(w) {
+  const rec = w.you;
+  game.seed = w.seed;
+  game.world = new World(w.seed, w.edits);
+  game.cat = new Cat(0, 0);
+  const at = rec?.cat || w.at;
+  game.cat.reset(at.x, at.y);
+  game.cat.face = rec?.cat?.face || 1;
+  game.inv = Object.assign(new Inventory(), { onChange: () => ui.renderPanel() });
+  if (rec?.inv) game.inv.load(rec.inv);
+  game.survival = new Survival();
+  if (rec?.surv) game.survival.load(rec.surv);
+  if (game.survival.dead) game.survival.respawn();
+  game.critters = new NetCritters(mp.net);
+  game.drops = new NetDrops(mp.net);
+  game.spawn = rec?.spawn || null;
+  game.eating = null;
+  game.sleptAtNight = false;
+  game.guestSaves = {};
+  game.time = w.time || 0;
+  game.clock = w.clock;
+  renderer.follow(game.cat, 0, true);
+}
+
+// Blocks someone else dug or placed.
+function applySets(list) {
+  for (const [tx, ty, id] of list) {
+    if (game.spawn && game.spawn.tx === tx && game.spawn.ty === ty && id !== B.BED) {
+      game.spawn = null;
+      ui.toast('Someone took your bed: you will wake up at the world spawn.', 2600);
+    }
+    game.world.set(tx, ty, id, true);
+  }
+}
+
+function updateRoomUI() {
+  const el = $('room');
+  el.hidden = !mp.active;
+  if (mp.active) el.textContent = `${mp.code} · ${mp.players.size} cat${mp.players.size === 1 ? '' : 's'}`;
+  $('btn-menu-new').hidden = mp.active;
+  $('btn-menu-friends').textContent = !mp.active ? 'Play with friends' : mp.isHost ? 'Invite friends' : 'Players';
+}
+
+// Name tags above friends' cats.
+const tagEls = new Map();
+function updateTags(others) {
+  const k = renderer.scale / renderer.dpr, seen = new Set();
+  for (const o of others) {
+    let el = tagEls.get(o.id);
+    if (!el) { el = document.createElement('span'); $('tags').appendChild(el); tagEls.set(o.id, el); }
+    if (el.textContent !== o.name) el.textContent = o.name;
+    el.style.left = (o.x + o.w / 2 - Math.round(renderer.cam.x)) * k + 'px';
+    el.style.top = (o.y + o.h - 20 + o.oy - Math.round(renderer.cam.y)) * k + 'px';
+    seen.add(o.id);
+  }
+  for (const [id, el] of tagEls) if (!seen.has(id)) { el.remove(); tagEls.delete(id); }
+}
+
+// ------------------------------------------------------------------------------------------
 // Loop
 
 let last = performance.now(), acc = 0;
@@ -561,13 +760,17 @@ function frame(now) {
   last = now;
   input.enabled = !game.paused && $('dialog').hidden;
   frameKeys();
-  if (!game.paused && game.world) {
+  // in multiplayer the world keeps going behind menus (input is off, the friends are still playing)
+  const running = game.world && (!game.paused || mp.active);
+  if (running) {
     acc += dt;
     while (acc >= STEP) { update(STEP); acc -= STEP; }
   } else { acc = 0; input.endStep(); }
   if (game.world) {
-    if (!game.paused) renderer.follow(game.cat, dt);
-    renderer.draw({ ...game, hurtT: game.survival.hurtT });
+    if (running) renderer.follow(game.cat, dt);
+    const others = mp.active ? mp.views(now) : [];
+    renderer.draw({ ...game, others, hurtT: game.survival.hurtT });
+    updateTags(others);
     ui.drawHud(renderer.v, renderer.w, renderer.h);
     if (game.debug) debugText();
   }
@@ -593,7 +796,7 @@ function debugText() {
 // Start: show the title over a world (the saved one, or a fresh one behind the title)
 
 loadSave().then((s) => {
-  if (s && s.v === 1) { loadWorld(s); $('btn-continue').hidden = false; showTitleCat(); }
+  if (s && s.v === 1) { loadWorld(s); game.hasSave = true; $('btn-continue').hidden = false; showTitleCat(); }
   else newWorld();
   requestAnimationFrame(frame);
 });

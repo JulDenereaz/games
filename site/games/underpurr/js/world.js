@@ -9,7 +9,7 @@ export class World {
     this.chunks = new Map();
     this.edits = new Map();             // cx -> Map(index -> id)
     for (const [cx, list] of edits) this.edits.set(cx, new Map(list));
-    this.listeners = [];
+    this.outbox = null;                 // multiplayer: a list collecting this player's own changes
   }
 
   chunk(cx) {
@@ -36,7 +36,8 @@ export class World {
     return this.chunk(cx).walls[ty * CHUNK_W + (tx - cx * CHUNK_W)];
   }
 
-  set(tx, ty, id) {
+  // `remote`: the change came from another player (so it is not sent back out).
+  set(tx, ty, id, remote = false) {
     if (ty < 0 || ty >= WORLD_H) return;
     const cx = Math.floor(tx / CHUNK_W);
     const i = ty * CHUNK_W + (tx - cx * CHUNK_W);
@@ -44,6 +45,7 @@ export class World {
     let e = this.edits.get(cx);
     if (!e) this.edits.set(cx, (e = new Map()));
     e.set(i, id);
+    if (!remote && this.outbox) this.outbox.push([tx, ty, id]);
   }
 
   block(tx, ty) { return BLOCKS[this.get(tx, ty)]; }

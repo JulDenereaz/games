@@ -607,6 +607,58 @@ function blit(ctx, g, x, y) {
   }
 }
 
+// Every cat sprite, in one coat: `cat_<pose><R|L>`.
+function catSprites(coat, add) {
+  for (const [name, pose] of Object.entries(CAT_POSES)) {
+    const g = drawCat(pose, coat);
+    add(`cat_${name}R`, g); add(`cat_${name}L`, g.flipX());
+  }
+  // asleep: the curled-up ball resting on the ground, breathing
+  add('cat_sleep0R', drawCat(BALL, coat).shift(0, 4)); add('cat_sleep0L', drawCat(BALL, coat).shift(0, 4).flipX());
+  const BREATH = { ...BALL, body: { ...BALL.body, rx: 6.4, ry: 5.8 } };
+  add('cat_sleep1R', drawCat(BREATH, coat).shift(0, 4)); add('cat_sleep1L', drawCat(BREATH, coat).shift(0, 4).flipX());
+  // the happy roll after catching something: the curled-up cat turned in quarter steps
+  let ball = drawCat(BALL, coat);
+  for (let i = 0; i < 4; i++) {
+    const g = ball.shift(0, 4);                    // rest the ball on the ground line
+    add(`cat_roll${i}R`, g); add(`cat_roll${i}L`, g.flipX());
+    ball = ball.rot90();
+  }
+}
+
+// Shelf-pack sprites into a 512-wide canvas; fills `map` with name -> rect.
+function pack(sprites, map) {
+  const W = 512; let x = 0, y = 0, rowH = 0;
+  const placed = [];
+  for (const [name, g] of sprites) {
+    if (x + g.w > W) { x = 0; y += rowH + 1; rowH = 0; }
+    placed.push([g, x, y]);
+    map[name] = { x, y, w: g.w, h: g.h };
+    x += g.w + 1; rowH = Math.max(rowH, g.h);
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = y + rowH + 1;
+  const ctx = canvas.getContext('2d');
+  for (const [g, px, py] of placed) blit(ctx, g, px, py);
+  return canvas;
+}
+
+// Other players' cats: one small atlas per coat, built the first time that coat is seen.
+const coatAtlases = new Map();
+export function catSprite(ctx, coatId, name, dx, dy) {
+  let a = coatAtlases.get(coatId);
+  if (!a) {
+    definePoses();
+    const sprites = [];
+    catSprites(COATS[coatId] || COATS.ginger, (n, g) => sprites.push([n, g]));
+    a = { map: {} };
+    a.canvas = pack(sprites, a.map);
+    coatAtlases.set(coatId, a);
+  }
+  const s = a.map[name];
+  if (s) ctx.drawImage(a.canvas, s.x, s.y, s.w, s.h, Math.round(dx), Math.round(dy), s.w, s.h);
+}
+
 export function buildArt(coat = COATS.ginger) {
   definePoses();
   atlas.map = {}; atlas.variants = {}; iconCache.clear();
@@ -658,36 +710,9 @@ export function buildArt(coat = COATS.ginger) {
     add(`mouse${f}R`, m); add(`mouse${f}L`, m.flipX());
     add(`fish${f}R`, fi); add(`fish${f}L`, fi.flipX());
   }
-  for (const [name, pose] of Object.entries(CAT_POSES)) {
-    const g = drawCat(pose, coat);
-    add(`cat_${name}R`, g); add(`cat_${name}L`, g.flipX());
-  }
-  // the happy roll after catching something: the curled-up cat turned in quarter steps
-  // asleep: the curled-up ball resting on the ground, breathing
-  add('cat_sleep0R', drawCat(BALL, coat).shift(0, 4)); add('cat_sleep0L', drawCat(BALL, coat).shift(0, 4).flipX());
-  const BREATH = { ...BALL, body: { ...BALL.body, rx: 6.4, ry: 5.8 } };
-  add('cat_sleep1R', drawCat(BREATH, coat).shift(0, 4)); add('cat_sleep1L', drawCat(BREATH, coat).shift(0, 4).flipX());
-  let ball = drawCat(BALL, coat);
-  for (let i = 0; i < 4; i++) {
-    const g = ball.shift(0, 4);                    // rest the ball on the ground line
-    add(`cat_roll${i}R`, g); add(`cat_roll${i}L`, g.flipX());
-    ball = ball.rot90();
-  }
+  catSprites(coat, add);
 
-  // shelf packing into a 512-wide atlas
-  const W = 512; let x = 0, y = 0, rowH = 0;
-  const placed = [];
-  for (const [name, g] of sprites) {
-    if (x + g.w > W) { x = 0; y += rowH + 1; rowH = 0; }
-    placed.push([name, g, x, y]);
-    atlas.map[name] = { x, y, w: g.w, h: g.h };
-    x += g.w + 1; rowH = Math.max(rowH, g.h);
-  }
-  const canvas = document.createElement('canvas');
-  canvas.width = W; canvas.height = y + rowH + 1;
-  const ctx = canvas.getContext('2d');
-  for (const [, g, px, py] of placed) blit(ctx, g, px, py);
-  atlas.canvas = canvas;
+  atlas.canvas = pack(sprites, atlas.map);
 
   // soft light glow used around torches
   const glow = document.createElement('canvas');

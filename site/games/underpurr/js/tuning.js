@@ -127,3 +127,11 @@ export const LIGHT = {
   torchRadius: 76,                  // pixels of light around a torch
   catSight: 46,                     // cats see a little in the dark
 };
+
+// Multiplayer (see multiplayer.js)
+export const NET = {
+  catRate: 20,                      // own cat updates sent per second
+  worldRate: 10,                    // host: critters, items on the ground and the clock, per second
+  interpDelay: 0.12,                // other cats are drawn this far in the past, to move smoothly
+  guestSaveEvery: 10,               // guests send their cat to the host for saving (seconds)
+};

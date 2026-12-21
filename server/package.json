@@ -1,0 +1,14 @@
+{
+  "name": "games-relay",
+  "private": true,
+  "type": "module",
+  "description": "WebSocket relay for multiplayer rooms (Underpurr)",
+  "main": "relay.js",
+  "scripts": {
+    "start": "node relay.js",
+    "test": "node test-relay.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}

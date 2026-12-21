@@ -3,23 +3,29 @@ import { TS, CAT } from './tuning.js';
 import { moveX, moveY } from './physics.js';
 
 export class Drops {
-  constructor() { this.list = []; }
+  constructor() { this.list = []; this.nextKey = 1; }
 
-  spawn(id, n, px, py, rand) {
-    this.list.push({ id, n, x: px - 4, y: py - 4, w: 8, h: 8, vx: (rand() - 0.5) * 80, vy: -90 - rand() * 60, age: 0 });
+  // `opts` can set vx, vy, age (a negative age delays the pick-up) or full (seconds nobody can take it).
+  spawn(id, n, px, py, rand, opts = {}) {
+    const d = { key: this.nextKey++, id, n, x: px - 4, y: py - 4, w: 8, h: 8, vx: (rand() - 0.5) * 80, vy: -90 - rand() * 60, age: 0, ...opts };
+    this.list.push(d);
+    return d;
   }
 
-  // `give(id, n)` returns how many did not fit in the inventory.
-  update(dt, world, cat, give) {
+  // `cats`: every cat that can pick things up. `give(cat, id, n)` returns how many did not fit.
+  update(dt, world, cats, give) {
     for (const d of this.list) {
       d.age += dt;
-      const dx = cat.cx - (d.x + 4), dy = cat.cy - (d.y + 4);
-      const dist = Math.hypot(dx, dy);
+      let cat = null, dx = 0, dy = 0, dist = Infinity;
+      for (const c of cats) {
+        const ddx = c.cx - (d.x + 4), ddy = c.cy - (d.y + 4), dd = Math.hypot(ddx, ddy);
+        if (dd < dist) { cat = c; dx = ddx; dy = ddy; dist = dd; }
+      }
       if (d.age > 0.35 && dist < 2.2 * TS && !d.full) {
         d.x += (dx / dist) * Math.min(dist, 240 * dt);
         d.y += (dy / dist) * Math.min(dist, 240 * dt);
         if (dist < 7) {
-          const left = give(d.id, d.n);
+          const left = give(cat, d.id, d.n);
           if (left === 0) d.dead = true; else { d.n = left; d.full = 3; }
         }
         continue;

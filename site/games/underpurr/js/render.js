@@ -2,7 +2,7 @@
 // every pixel stays crisp.
 import { TS, CAT, REACH, LIGHT, INTERACT } from './tuning.js';
 import { B, W, BLOCKS } from './blocks.js';
-import { atlas, sprite, variantName, itemSpriteName } from './art.js';
+import { atlas, sprite, catSprite, variantName, itemSpriteName } from './art.js';
 import { item } from './items.js';
 import { P, rgb, mix } from './palette.js';
 import { fbm1, rng, hash2 } from './noise.js';
@@ -148,7 +148,11 @@ export class Renderer {
     }
     for (const m of critters.list) sprite(v, critters.sprite(m), Math.round(m.x + m.w / 2 - 6 - cx), Math.round(m.y + m.h - 8 - cy) + (m.kind === 'mouse' ? 1 : 0));
 
-    // the cat (sprite bottom-centre on the hitbox bottom-centre)
+    // friends' cats (multiplayer), then this player's cat (sprite bottom-centre on the hitbox bottom-centre)
+    for (const o of g.others || []) {
+      const bed = o.state === 'sleep' && world.get(Math.floor((o.x + o.w / 2) / TS), Math.floor((o.y + o.h / 2) / TS)) === B.BED;
+      catSprite(v, o.coat, `cat_${o.anim}${o.face > 0 ? 'R' : 'L'}`, Math.round(o.x + o.w / 2 - 12 - cx), Math.round(o.y + o.h - 24 + o.oy - (bed ? 3 : 0) - cy));
+    }
     const blink = g.hurtT > 0 && Math.floor(time * 20) % 2;
     const onBed = cat.state === 'sleep' && world.get(Math.floor(cat.cx / TS), Math.floor(cat.cy / TS)) === B.BED;
     if (!blink) sprite(v, cat.sprite(), Math.round(cat.cx - 12 - cx), Math.round(cat.y + cat.h - 24 + cat.offY - (onBed ? 3 : 0) - cy));
@@ -236,6 +240,9 @@ export class Renderer {
       const S = LIGHT.catSight;
       d.globalAlpha = 0.75;
       d.drawImage(this.lightMask, Math.round(cat.cx - cx) - S, Math.round(cat.cy - cy) - S, S * 2, S * 2);
+      // friends glow a little too, so you can find each other in the dark
+      d.globalAlpha = 0.45;
+      for (const o of g.others || []) d.drawImage(this.lightMask, Math.round(o.x + o.w / 2 - cx) - S * 0.6, Math.round(o.y + o.h / 2 - cy) - S * 0.6, S * 1.2, S * 1.2);
       d.globalAlpha = 1;
       // darken the world only where something is drawn, and the sky behind it separately
       v.globalCompositeOperation = 'source-atop';

@@ -5,25 +5,34 @@ import { B, BLOCKS } from './blocks.js';
 import { moveX, moveY, grounded, boxFree } from './physics.js';
 
 export class Critters {
-  constructor() { this.list = []; this.timer = 0; }
+  constructor() { this.list = []; this.timer = 0; this.nextId = 1; }
 
-  update(dt, world, cat, rand) {
+  // `cats`: every cat in the world (in multiplayer, the other players' cats too).
+  // Returns [{ m, cat }] for each critter a pouncing cat caught.
+  update(dt, world, cats, rand) {
     this.timer -= dt;
-    if (this.timer <= 0) { this.timer = C.spawnEvery; this.trySpawn(world, cat, rand); }
+    if (this.timer <= 0) { this.timer = C.spawnEvery; this.trySpawn(world, cats, rand); }
     const caught = [];
-    const stalking = cat.state === 'charge';
     for (const m of this.list) {
-      const dx = m.x + m.w / 2 - cat.cx, dy = m.y + m.h / 2 - cat.cy;
-      const dist = Math.hypot(dx, dy);
-      if (Math.abs(dx) > C.despawnDist) { m.dead = true; continue; }
-      if (m.kind === 'mouse') this.mouse(m, dt, world, cat, dist, dx, stalking, rand);
+      // the nearest cat is the one that matters to this critter
+      let cat = null, dx = 0, dy = 0, dist = Infinity;
+      for (const c of cats) {
+        const ddx = m.x + m.w / 2 - c.cx, ddy = m.y + m.h / 2 - c.cy, d = Math.hypot(ddx, ddy);
+        if (d < dist) { cat = c; dx = ddx; dy = ddy; dist = d; }
+      }
+      if (!cat || cats.every((c) => Math.abs(m.x + m.w / 2 - c.cx) > C.despawnDist)) { m.dead = true; continue; }
+      if (m.kind === 'mouse') this.mouse(m, dt, world, cat, dist, dx, cat.state === 'charge', rand);
       else this.fish(m, dt, world, rand);
       m.animT += dt;
       // caught by a pouncing cat (fish also by a cat splashing into the water from above)
-      const hit = Math.abs(dx) < (cat.w + m.w) / 2 + 3 && Math.abs(dy) < (cat.h + m.h) / 2 + 3;
-      if (hit && (cat.pouncingNow || (m.kind === 'fish' && cat.water && cat.vy > 150))) {
-        m.dead = true;
-        caught.push(m);
+      for (const c of cats) {
+        const hx = m.x + m.w / 2 - c.cx, hy = m.y + m.h / 2 - c.cy;
+        const hit = Math.abs(hx) < (c.w + m.w) / 2 + 3 && Math.abs(hy) < (c.h + m.h) / 2 + 3;
+        if (hit && (c.pouncingNow || (m.kind === 'fish' && c.water && c.vy > 150))) {
+          m.dead = true;
+          caught.push({ m, cat: c });
+          break;
+        }
       }
     }
     this.list = this.list.filter((m) => !m.dead);
@@ -77,9 +86,12 @@ export class Critters {
     m.face = m.dir;
   }
 
-  trySpawn(world, cat, rand) {
+  trySpawn(world, cats, rand) {
+    const cat = cats[Math.floor(rand() * cats.length)];
+    if (!cat) return;
     const mice = this.list.filter((m) => m.kind === 'mouse').length;
     const fish = this.list.length - mice;
+    const maxMice = C.maxMice * cats.length, maxFish = C.maxFish * cats.length;
     const side = rand() < 0.5 ? -1 : 1;
     const tx = Math.floor(cat.cx / TS) + side * (16 + Math.floor(rand() * 22));
     const ty0 = Math.floor(cat.cy / TS);
@@ -87,11 +99,11 @@ export class Critters {
     for (let k = 0; k < 40; k++) {
       const ty = ty0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2);
       const here = world.get(tx, ty), below = world.get(tx, ty + 1);
-      if (mice < C.maxMice && here === B.AIR && BLOCKS[below].solid && (world.wall(tx, ty) || below === B.GRASS)) {
+      if (mice < maxMice && here === B.AIR && BLOCKS[below].solid && (world.wall(tx, ty) || below === B.GRASS)) {
         this.list.push(this.make('mouse', tx * TS + 2, (ty + 1) * TS - 6, 10, 6, rand));
         return;
       }
-      if (fish < C.maxFish && here === B.WATER && world.get(tx, ty - 1) === B.WATER &&
+      if (fish < maxFish && here === B.WATER && world.get(tx, ty - 1) === B.WATER &&
           world.get(tx - 1, ty) === B.WATER && world.get(tx + 1, ty) === B.WATER) {
         const f = this.make('fish', tx * TS + 2, ty * TS + 4, 10, 6, rand);
         f.baseY = f.y;
@@ -102,7 +114,7 @@ export class Critters {
   }
 
   make(kind, x, y, w, h, rand) {
-    return { kind, x, y, w, h, vx: 0, vy: 0, dir: rand() < 0.5 ? -1 : 1, face: 1, think: rand() * 2, flee: 0, alert: 0, bob: rand() * 6, baseY: y, animT: 0 };
+    return { id: this.nextId++, kind, x, y, w, h, vx: 0, vy: 0, dir: rand() < 0.5 ? -1 : 1, face: 1, think: rand() * 2, flee: 0, alert: 0, bob: rand() * 6, baseY: y, animT: 0 };
   }
 
   sprite(m) {
