@@ -15,14 +15,17 @@ export const CAT = {
   stepHop: 0.2,                     // eased step up when paddling out of water / pulling up a wall (seconds)…
   stepArc: 3,                       // …its arc over the edge (px)
   stepSlow: 0.6,                    // speed kept after a paddle step
-  // walking into a 1-block ledge: stop, crouch, jump up onto it, land, carry on
-  hopCrouch: 0.06,                  // wind-up (seconds), only when starting from (almost) standing
-  hopAir: 0.26,                     // in the air (at most; quicker when running)
-  hopAirMin: 0.18,
-  hopAheadMax: 30,                  // take off up to this far (px) before the step when running
-  hopLand: 0,                        // pause on landing (0: runs straight on)
-  hopApex: 5,                       // px above the ledge top at the highest point
-  hopForward: 12,                   // px moved onto the ledge
+  // walking into a 1-block ledge: step right up to the edge, front paws onto it, then pull the
+  // back legs up after them, and carry on
+  hopCrouch: 0.05,                  // wind-up (seconds), only when starting from (almost) standing
+  hopAir: 0.3,                      // the whole scramble (at most; quicker when running)
+  hopAirMin: 0.2,
+  hopAheadMax: 5,                   // start this close to the edge at most (px)
+  hopLand: 0,                       // pause on landing (0: runs straight on)
+  hopReach: 0.45,                   // share of the scramble spent rearing up, front paws onto the edge…
+  hopReachRise: 5,                  // …lifting the body only this much (px); the back legs do the rest
+  hopApex: 0,                       // px above the ledge top at the highest point (0: no bump)
+  hopForward: 11,                   // px moved onto the ledge
   hopKeep: 1,                       // share of the speed picked up again after it
   run: 210,                         // holding Shift
   runAccel: 700,

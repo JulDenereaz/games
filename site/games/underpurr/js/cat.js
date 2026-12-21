@@ -289,11 +289,8 @@ export class Cat {
     if (!boxFree(world, x1, y1, this.w, this.h) || !boxFree(world, Math.min(this.x, x1), top, Math.abs(x1 - this.x) + this.w, this.h)) return false;
     const speed = Math.abs(this.vx);
     const span = Math.abs(x1 - this.x);
-    const air = Math.max(T.hopAirMin, Math.min(T.hopAir, span / Math.max(speed, T.walk)));
-    // the feet clear the ledge top at ~1/3 of the air time: x must not reach the wall before that
-    const L = Math.max(0, dist) / span;
-    const xStart = Math.max(0, (0.33 - L) / (1 - L));
-    this.hop = { x0: this.x, y0: this.y, x1, y1, t: 0, speed, air, xStart, crouch: speed > T.walk + 1 ? 0 : T.hopCrouch };
+    const air = Math.max(T.hopAirMin, Math.min(T.hopAir, (span * 2.5) / Math.max(speed, T.walk)));
+    this.hop = { x0: this.x, xc: contact, y0: this.y, x1, y1, t: 0, speed, air, crouch: speed > T.walk + 1 ? 0 : T.hopCrouch };
     this.state = 'hop'; this.face = s; this.vx = 0; this.vy = 0; this.animT = 0;
     this.stepOff = 0; this.hopT = 0;
     return true;
@@ -309,18 +306,24 @@ export class Cat {
     const h = this.hop, air = h.air;
     h.t += dt;
     const p = Math.max(0, Math.min(1, (h.t - h.crouch) / air));
-    // y: spring up past the ledge top to the apex, then drop onto it
-    const apex = h.y1 - T.hopApex, up = 0.6;
-    if (p < up) { const q = p / up; this.y = h.y0 + (apex - h.y0) * (1 - (1 - q) * (1 - q)); }
-    else { const q = (p - up) / (1 - up); this.y = apex + (h.y1 - apex) * q * q; }
-    // x: steady forward motion (starting a little later when the take-off is close to the wall)
-    const qx = Math.max(0, Math.min(1, (p - h.xStart) / (1 - h.xStart)));
-    this.x = h.x0 + (h.x1 - h.x0) * qx;
+    const R = T.hopReach;
+    if (p < R) {
+      // rear up at the edge: front paws onto the ledge, the body barely lifts
+      const q = p / R, e = q * q * (3 - 2 * q);
+      this.y = h.y0 - T.hopReachRise * e;
+      this.x = h.x0 + (h.xc - h.x0) * Math.min(1, q * 1.6);
+    } else {
+      // pull the back legs up: rise first, then walk forward onto the ledge
+      const q = (p - R) / (1 - R);
+      const ya = h.y0 - T.hopReachRise, top = h.y1 - T.hopApex;
+      this.y = q < 0.85 ? ya + (top - ya) * (1 - (1 - q / 0.85) ** 2) : top + (h.y1 - top) * ((q - 0.85) / 0.15);
+      this.x = h.xc + (h.x1 - h.xc) * q * q;
+    }
     this.onGround = false;
     if (h.t >= h.crouch + air + T.hopLand) {
       this.state = 'move'; this.onGround = true; this.y = h.y1; this.x = h.x1;
       // and straight on at the speed it had (at least the speed it lands with)
-      const landV = Math.abs(h.x1 - h.x0) / (air * (1 - h.xStart));
+      const landV = Math.abs(h.x1 - h.xc) / (air * (1 - T.hopReach) * 0.5);
       this.vx = dir === this.face ? this.face * Math.max(T.walk, Math.min(landV, T.run), h.speed * T.hopKeep) : 0;
     }
   }
@@ -417,7 +420,7 @@ export class Cat {
     let a;
     if (this.state === 'hop') {
       const { t: ht, crouch: c, air } = this.hop;
-      a = ht < c ? 'crouch0' : ht < c + air * 0.6 ? 'leap' : ht < c + air * 0.85 ? 'fall' : 'land';
+      a = ht < c ? 'crouch0' : ht < c + air * T.hopReach ? 'stepup0' : ht < c + air * 0.92 ? 'stepup1' : 'stand';
     } else if (this.state === 'scratch') a = 'scratch' + (Math.floor(t * 9) % 2);
     else if (this.state === 'eat') a = 'eat' + (Math.floor(t * 6) % 2);
     else if (this.state === 'nuzzle') a = 'nuzzle' + (Math.floor(t * 3.5) % 2);

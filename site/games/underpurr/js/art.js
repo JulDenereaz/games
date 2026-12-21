@@ -526,6 +526,18 @@ function definePoses() {
       eye: 'closed',
     };
   }
+  // stepping up onto a ledge: rearing with the front paws on the edge (the edge is ~11 px up)…
+  CAT_POSES.stepup0 = {
+    body: { cx: 12, cy: 17, rx: 5.6, ry: 3.4 }, head: { cx: 18, cy: 8.5, r: 3.1 },
+    legs: [{ a: [8, 18], b: [7, 23], far: true }, { a: [15, 14], b: [19, 11.5], far: true }, { a: [10, 18.5], b: [9.5, 23] }, { a: [16.5, 14.5], b: [20.5, 12] }],
+    tail: [[6.5, 18], [4.5, 18.5], [3, 17.5], [2.5, 15.5]],
+  };
+  // …then up on the front legs, back legs pulled up under the belly
+  CAT_POSES.stepup1 = {
+    body: { cx: 12, cy: 17.5, rx: 6.3, ry: 3 }, head: { cx: 18.5, cy: 13.5, r: 3.1 },
+    legs: [{ a: [8, 19], b: [11, 21.5], far: true }, { a: [15, 19], b: [16, 23], far: true }, { a: [10, 19.5], b: [13, 22] }, { a: [17, 19], b: [18, 23] }],
+    tail: [[5.5, 17], [3.5, 15.5], [2.5, 13.5], [3, 11]],
+  };
   // shaking off water: fur fluffed up, the whole body twisting side to side
   for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1;
