@@ -1,0 +1,3 @@
+#!/bin/sh
+# Checks the commit message (see CLAUDE.md). Enabled by `npm install` (git config core.hooksPath .githooks).
+exec node "$(git rev-parse --show-toplevel)/scripts/commit-lint.mjs" "$1"
