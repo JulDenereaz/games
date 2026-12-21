@@ -9,6 +9,14 @@ export const REACH = 3.5 * TS;
 // Biomes: wide stretches of land picked by two slow noises, cold and wet (0..1), over `scale`
 // tiles. Snowy hills where it is cold; otherwise a marsh where it is wet, a meadow where it is
 // dry and a forest in between. `blend`: how wide the change from one to the next is (in noise).
+// The parallax backdrop moves only with the camera: its layers sit where they would if the ground
+// were at `groundRow`, and the further the camera gets from that height the less they move
+// (they ease out over about `range` px, so they never leave the screen on high hills or deep down).
+export const BACKDROP = {
+  groundRow: 86,                    // the usual surface height (tile row)
+  range: 10 * TS,
+};
+
 export const BIOMES = {
   scale: 320,
   snowBelow: 0.26,                  // cold under this: snowy hills

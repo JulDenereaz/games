@@ -1,6 +1,6 @@
 // Draws the world into a small low-resolution canvas, then scales it up by a whole number so
 // every pixel stays crisp.
-import { TS, CAT, REACH, LIGHT, INTERACT } from './tuning.js';
+import { TS, CAT, REACH, LIGHT, INTERACT, BACKDROP } from './tuning.js';
 import { B, W, BLOCKS } from './blocks.js';
 import { atlas, sprite, catSprite, variantName, itemSpriteName } from './art.js';
 import { item } from './items.js';
@@ -163,13 +163,8 @@ export class Renderer {
     const clock = g.clock ?? 0.2, night = nightAmount(clock), dusk = duskAmount(clock);
     v.clearRect(0, 0, W_, H);
     this.sky(clock, night, time);
-    // four background layers, each moving a little faster than the one behind it. They sit on the
-    // average ground level around the camera (eased), so they peek over the land wherever you are.
-    let avg = 0;
-    const ctx0 = Math.floor((cx + W_ / 2) / TS);
-    for (let k = -4; k <= 4; k++) avg += surfaceY(ctx0 + k * 12, seed);
-    avg = (avg / 9) * TS;
-    this.groundRef = this.groundRef == null || Math.abs(this.groundRef - avg) > 60 * TS ? avg : this.groundRef + (avg - this.groundRef) * 0.02;
+    // four background layers, each moving a little faster than the one behind it, sideways and up
+    // and down; they follow the camera only, so they never drift while the view stands still.
     const b = this.bg;
     b.clearRect(0, 0, W_, H);
     this.backdrop.draw(b, cx, W_, H, seed, (L) => this.layerBase(cy, L.parY, L.at, L.lift));
@@ -477,9 +472,12 @@ export class Renderer {
   }
 
   // Where a background layer sits on screen: far layers stay near a fixed height, near layers
-  // follow the real ground line (minus a lift so they peek out above it).
+  // follow a reference ground line (minus a lift so they peek out above it). That line moves with
+  // the camera, easing out far from the usual ground height so the layers stay in view.
   layerBase(cy, follow, at, lift) {
-    const screenGround = this.groundRef - cy;
+    const mid = this.h * 0.56 + CAT.h / 2;                       // where the cat's feet usually are
+    const d = BACKDROP.groundRow * TS - cy - mid, S = BACKDROP.range;
+    const screenGround = mid + S * Math.tanh(d / S);
     return this.h * at * (1 - follow) + (screenGround - lift) * follow;
   }
 
