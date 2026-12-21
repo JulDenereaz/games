@@ -1,0 +1,106 @@
+name: Release
+
+# Release flow (see CLAUDE.md):
+#  1. Every push to main updates a pull request "[release] vX.Y.Z" on the branch release/next,
+#     with the version (VERSION) and the changelog (CHANGELOG.md) worked out from the commit
+#     messages since the last release by scripts/release.mjs. No feat/fix/perf: no pull request.
+#  2. Merging that pull request puts the new VERSION on main: this workflow then tags vX.Y.Z,
+#     makes the GitHub release with the changelog section, and builds the vX.Y.Z Docker image.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Tag and GitHub release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      released: ${{ steps.tag.outputs.released }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tag the version in VERSION if it is new
+        id: tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -f VERSION ]; then echo "released=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          v="v$(tr -d '[:space:]' < VERSION)"
+          if git rev-parse -q --verify "refs/tags/$v" >/dev/null; then echo "released=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git tag "$v" "$GITHUB_SHA"
+          git push origin "$v"
+          node scripts/release.mjs notes "$v" > notes.md
+          gh release create "$v" --title "$v" --notes-file notes.md --verify-tag
+          echo "released=true" >> "$GITHUB_OUTPUT"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  docker:
+    name: Release image
+    needs: publish
+    if: needs.publish.outputs.released == 'true'
+    uses: ./.github/workflows/docker.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      version: ${{ needs.publish.outputs.version }}
+      release: true
+
+  release-pr:
+    name: Release pull request
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Work out the next version
+        id: plan
+        run: |
+          git fetch --tags --force
+          node scripts/release.mjs plan > plan.json
+          cat plan.json
+          echo "next=$(node -p "require('./plan.json').next || ''")" >> "$GITHUB_OUTPUT"
+      - name: Open or update the release pull request
+        if: steps.plan.outputs.next != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXT: ${{ steps.plan.outputs.next }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B release/next
+          node scripts/release.mjs prepare
+          git add VERSION CHANGELOG.md
+          git commit -m "[release] v$NEXT"
+          git push --force origin release/next
+          {
+            echo "Merging this releases **v$NEXT**: tag, GitHub release and Docker image \`ghcr.io/${GITHUB_REPOSITORY,,}:v$NEXT\`."
+            echo "It is kept up to date with every push to main."
+            echo
+            node scripts/release.mjs notes "v$NEXT"
+          } > body.md
+          pr=$(gh pr list --head release/next --state open --json number --jq '.[0].number')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "[release] v$NEXT" --body-file body.md
+          elif ! gh pr create --base main --head release/next --title "[release] v$NEXT" --body-file body.md; then
+            echo "::warning::Could not open the pull request (Settings → Actions → General → allow GitHub Actions to create pull requests). Open it by hand: https://github.com/${GITHUB_REPOSITORY}/compare/main...release/next"
+          fi
