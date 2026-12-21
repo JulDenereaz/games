@@ -2,6 +2,29 @@
 
 All notable changes, newest first. Written by scripts/release.mjs from the commit messages.
 
+## v2.0.0 (2026-12-21)
+
+### Breaking changes
+
+- **underpurr:** biomes with meadows, snowy hills and marshes (ae5d324)
+
+### Features
+
+- **underpurr:** paddle and tread water instead of walking in it (56b6a5f)
+- **underpurr:** show a swimming cat's back and paws in the water (e75aebd)
+- **underpurr:** hide in tall grass to sneak up on prey (c76f696)
+- **underpurr:** birds to hunt, pecking, perching and flying over (7ccbf30)
+- **underpurr:** cold snowy hills with falling snow (5980fad)
+- **underpurr:** shadows from the sun and the moon (9826a32)
+
+### Bug fixes
+
+- **underpurr:** brake a leap into water instead of drifting on (3609bb0)
+- **underpurr:** float still in water instead of bobbing (d53ab0e)
+- **underpurr:** stop the screen shaking up and down (35d485c)
+- **underpurr:** keep the cat visible inside tall grass (8f56959)
+- **underpurr:** keep the backdrop still while the camera is still (98791f1)
+
 ## v1.0.0 (2026-12-21)
 
 The first versioned release: the game picker with Solitaire, Minesweeper and Underpurr (with multiplayer).
