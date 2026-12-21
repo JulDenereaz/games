@@ -171,3 +171,10 @@ test('birds come along with mice and fish', () => {
   assert.ok(birds.length > 0 && birds.length <= BIRDS.max, `some birds (${birds.length})`);
   for (const b of birds) assert.equal(b.species, biomeAt(Math.floor(b.x / TS), w.seed) === 'snow' ? 'robin' : 'sparrow', 'robins in the snow, sparrows elsewhere');
 });
+
+test('out in the cold the cat gets hungry faster', () => {
+  const warm = new Survival(), cold = new Survival();
+  for (let i = 0; i < 600; i++) { warm.update(1 / 60, null, false, false, 0, 0); cold.update(1 / 60, null, false, false, 0, 1); }
+  const used = (s) => SURVIVAL.maxHunger - s.hunger;
+  assert.ok(Math.abs(used(cold) / used(warm) - SURVIVAL.coldMul) < 0.01, `${used(cold).toFixed(3)} vs ${used(warm).toFixed(3)}`);
+});

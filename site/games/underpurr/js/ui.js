@@ -69,6 +69,16 @@ export class UI {
         v.fillRect(103 + i, 5 + j * 2, 1, 2);
       }
     }
+    // out in the cold: a snowflake beside them
+    if (this.g.cold) {
+      const x = wet > 0.02 ? 113 : 100;
+      v.fillStyle = 'rgba(42,30,36,0.45)'; v.fillRect(x, 2, 11, 14);
+      const FLAKE = ['#.#.#', '.###.', '##o##', '.###.', '#.#.#'];
+      for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) {
+        const ch = FLAKE[j][i];
+        if (ch !== '.') { v.fillStyle = ch === 'o' ? P.snow1 : P.snow3; v.fillRect(x + 3 + i, 4 + j * 2, 1, 2); }
+      }
+    }
     // hunger (top-right)
     const low = s.hunger < 4 && Math.floor(performance.now() / 300) % 2;
     for (let i = 0; i < SURVIVAL.maxHunger / 2; i++) {

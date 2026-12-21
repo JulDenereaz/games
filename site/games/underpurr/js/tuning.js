@@ -109,6 +109,7 @@ export const SURVIVAL = {
   hungerPerSec: 20 / 480,           // empties in 8 minutes when resting
   activeMul: { run: 2.4, trot: 1.7, climb: 2.2, swim: 2, dig: 1.4 },
   wetMul: 1.4,                      // hunger goes this much faster while soaked (cold and soggy)
+  coldMul: 1.35,                    // …and this much faster out in the snow (not underground or by a torch)
   pounceCost: 0.25,
   swipeCost: 0.04,
   starveEvery: 4,                   // lose half a heart this often when hunger is 0

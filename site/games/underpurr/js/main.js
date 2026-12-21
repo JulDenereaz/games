@@ -6,7 +6,7 @@ import { isNight } from './daynight.js';
 import { B, BLOCKS, isOpen } from './blocks.js';
 import { item } from './items.js';
 import { World } from './world.js';
-import { findSpawn } from './worldgen.js';
+import { findSpawn, biomeAt, surfaceY } from './worldgen.js';
 import { Cat } from './cat.js';
 import { Critters, inCover } from './critters.js';
 import { Drops } from './drops.js';
@@ -353,7 +353,9 @@ function update(dt) {
   game.drops.update(dt, world, cats, (who, id, n) => (who === cat ? game.inv.add(id, n) : mp.give(who, id, n)));
   if (inCover(world, cat)) hint('hide', 'Hidden in the tall grass: mice and birds only notice you up close. Creep or crouch to stay hidden.');
   const asleep = cat.state === 'sleep';
-  survival.update(dt, cat.activity, cat.digging, asleep, cat.wet);
+  game.cold = isCold(cat);
+  if (game.cold) hint('cold', 'Brr, snow! Out in the cold you get hungry faster. Shelter underground or by a torch.');
+  survival.update(dt, cat.activity, cat.digging, asleep, cat.wet, game.cold ? 1 : 0);
   if (cat.wet > 0 && !cat.water && torchNear(cat)) cat.wet = Math.max(0, cat.wet - dt / 6);   // a torch dries fur fast
   catFx(dt);
   game.sharpT = Math.max(0, game.sharpT - dt);
@@ -385,6 +387,20 @@ function waterTop(x, y) {
   return ty * TS + 1;
 }
 
+// Out in the snow: on the snowy hills, near the surface (not down a cave), away from torches.
+function isCold(cat) {
+  const tx = Math.floor(cat.cx / TS);
+  return biomeAt(tx, game.seed) === 'snow' && cat.cy / TS < surfaceY(tx, game.seed) + 6 && !torchNear(cat);
+}
+
+// Snowflakes drifting down over the snowy hills, across the view.
+function snowfall(dt) {
+  const r = renderer, tx = Math.floor((r.cam.x + r.w / 2) / TS);
+  if (biomeAt(tx, game.seed) !== 'snow') return;
+  // most start at the top; some anywhere in view, so walking into the snow it is already falling
+  for (let n = Math.floor(dt * 30 + rand()); n > 0; n--) game.particles.flake(r.cam.x - 20 + rand() * (r.w + 40), r.cam.y - 4 + (rand() < 0.3 ? rand() * r.h : 0), rand);
+}
+
 function torchNear(cat) {
   const tx = Math.floor(cat.cx / TS), ty = Math.floor(cat.cy / TS);
   for (let y = ty - 3; y <= ty + 3; y++) for (let x = tx - 3; x <= tx + 3; x++) if (game.world.get(x, y) === B.TORCH) return true;
@@ -405,6 +421,7 @@ function catFx(dt) {
     else if (!c.water && c.wet > 0.05 && rand() < c.wet * dt * 7) fx.drip(c.cx, c.y + c.h);
     if (c.water && rand() < dt * (Math.abs(c.vx) > 20 ? 5 : 1.2)) fx.ripple(c.cx, waterTop(c.cx, c.cy));   // treading water: slow rings
   }
+  snowfall(dt);
   fx.update(dt, game.world);
 }
 
