@@ -90,5 +90,8 @@ Don't edit `VERSION` or tag by hand. `npm run release:plan` shows what the next 
 - Multiplayer: the host's browser runs the world (blocks, clock, critters, items); each player moves
   their own cat. New shared state needs a message in `multiplayer.js` (listed at the top of the file).
   A guest must never write its own IndexedDB save while connected.
+- A save is the seed plus the player's edits, so a change to the world generator (`worldgen.js`,
+  `BIOMES`) moves the land under old saves: bump `SAVE_VERSION` in `main.js` (older saves are then
+  reset) and mark the commit as breaking (`[feat!]` with a `BREAKING CHANGE:` line).
 - Keep `README.md` (features and controls) and the in-game Controls text in `main.js` in step with
   gameplay changes.

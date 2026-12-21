@@ -553,7 +553,7 @@ function frameKeys() {
   if (input.consume('daynight')) toggleDayNight();
   for (let i = 1; i <= 9; i++) if (input.consume('slot' + i)) { game.inv.sel = i - 1; showSel(); }
   if (input.wheel) { game.inv.sel = (game.inv.sel + Math.sign(input.wheel) + 9) % 9; input.wheel = 0; showSel(); ui.renderPanel(); }
-  if (input.consume('eat')) { if (!eatSelected()) ui.toast('Select some food first (a mouse or a fish).', 1500); }
+  if (input.consume('eat')) { if (!eatSelected()) ui.toast('Select some food first (a mouse, fish or bird).', 1500); }
   if (input.consume('interact')) interact();
   if (input.consume('drop')) {
     const s = game.inv.selected();
@@ -570,7 +570,7 @@ const CONTROLS = `<table>
 <tr><td>Space (hold)</td><td>Crouch and wind up a pounce, then release to leap onto the block under the cursor. A tap is a small hop. The dotted path shows the leap; it turns red while you need more wind-up to reach. Crouching also keeps mice from noticing you.</td></tr>
 <tr><td>W / ↑</td><td>Climb: next to a dirt, grass or plank wall (or pounce into one), and up tree trunks. On a wall S slides down and Space leaps off. Leaves hold you up; S drops through.</td></tr>
 <tr><td>Water</td><td>Cats paddle, they don't jump: swim to the shore to climb out. S dives. Wet fur makes you slower and hungrier until it dries: stand still to shake it off, or sit by a torch.</td></tr>
-<tr><td>Left mouse</td><td>Paw swipe: catches a mouse or fish right in front of you. Hold it on a block to dig.</td></tr>
+<tr><td>Left mouse</td><td>Paw swipe: catches a mouse, fish or bird right in front of you. Hold it on a block to dig.</td></tr>
 <tr><td>Right mouse</td><td>Place the selected block, or eat the selected food.</td></tr>
 <tr><td>1-9, wheel</td><td>Choose a hotbar slot.</td></tr>
 <tr><td>E / Tab</td><td>Satchel and crafting.</td></tr>
@@ -579,7 +579,7 @@ const CONTROLS = `<table>
 <tr><td>N</td><td>Skip to night / back to day (for testing).</td></tr>
 <tr><td>Esc · F3</td><td>Pause · debug view.</td></tr>
 </table>
-<p>Hunt mice in caves and fish in ponds (pounce in from the shore, or swipe up close) to stay fed. Falls under 10 blocks don't hurt: cats land on their feet.</p>`;
+<p>Hunt mice, birds and fish (pounce in from the shore, or swipe up close) to stay fed. Tall grass and reeds hide you: creep through them to get close. Falls under 10 blocks don't hurt: cats land on their feet.</p>`;
 
 const showControls = () => ui.dialog('Controls', CONTROLS, [['Got it', true]]);
 

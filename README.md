@@ -85,7 +85,10 @@ A 2D pixel-art survival sandbox where you play a cat.
 
 - New world opens a "choose your cat" screen: six coats (ginger, grey tabby, black, white, tuxedo, Siamese)
   and a name; coats are defined in `js/palette.js` and the sprites are redrawn in the chosen coat
-- Endless world (left/right) built in chunks from a seed: hills, ponds, caves, coal / copper / iron ore, trees
+- Endless world (left/right) built in chunks from a seed: hills, ponds, caves, coal / copper / iron ore, trees.
+  Wide biomes (`BIOMES` in `js/tuning.js`): forest; meadows of rolling fields full of tall grass and flowers; snowy
+  hills with pines, falling snow and cold (the cat gets hungry faster out in the snow, a snowflake by the hearts:
+  shelter underground or by a torch); marshes of shallow ponds edged with reeds. New worlds start in a forest or meadow
 - Cat movement: walk → trot, run with `Shift`, a pounce onto the block under the cursor (hold `Space` to wind up, a tap
   is a small hop; a dotted path shows the leap and turns red until there is enough power), a little automatic
   hop onto 1-block ledges, `W` climbs: dirt/plank walls (limited stamina, pull-up at the top) and tree trunks;
@@ -93,23 +96,26 @@ A 2D pixel-art survival sandbox where you play a cat.
   swim to the shore); a leap into water glides a short way and dives a little
   before floating up, with splashes and ripples (`js/particles.js`). Wet fur looks soaked, drips, and makes the cat slower
   and hungrier until it dries (a drop icon by the hearts); standing still the cat shakes it off, a torch dries it fast
-- Left click is a paw swipe that catches mice and fish up close; held on a block it digs.
+- Left click is a paw swipe that catches mice, fish and birds up close; held on a block it digs.
   Right click places blocks or eats. Satchel and crafting (`E`):
   scratching post, kiln, claw gear (twig → stone → copper → iron) that digs harder blocks, torches, cat bed (respawn point)
 - `Q` interacts: scratch a scratching post (claws dig 30% faster for a minute), sleep in your bed
   (heals faster, sets your respawn point, and at night time flies until morning). `G` drops an item
-- Survival: 9 hearts, hunger, fall damage only above 10 blocks; hunt mice in caves (crouching keeps them
-  from noticing you) and fish in ponds (pounce in from the shore, or swipe up close); a mouse caught with a pounce
-  earns a happy roll; eating (`F` or right click) is a short meal on the ground, head down, chomping
+- Survival: 9 hearts, hunger, fall damage only above 10 blocks; hunt mice in caves and on the grass (crouching keeps
+  them from noticing you), fish in ponds (pounce in from the shore, or swipe up close) and birds: sparrows (robins
+  in the snow) peck on the ground, perch on tree tops and fly over, and take off as soon as they spot a cat in the
+  open. Tall grass, flowers and reeds hide the cat: prey only notices it up close, so creep through them and pounce.
+  A mouse or bird caught with a pounce earns a happy roll; eating (`F` or right click) is a short meal on the ground, head down, chomping
 - Four parallax background layers (snowy mountains, two rows of hills, a forest line) in the same pixel-art style as the
   world: painted once per 128 px segment by `js/background.js` and cached, tinted for dusk and night
 - Day/night cycle (3 minutes a day for now): dusk and dawn colours, stars and moon, dark nights where
   torches and the cat's own night sight light things up. `N` (or the pause menu) skips to night/day
-- Saved in the browser (IndexedDB): only the blocks you changed, plus the cat and its satchel
+- Saved in the browser (IndexedDB): only the blocks you changed, plus the cat and its satchel. Saves from before
+  v2 (the biomes) are reset, since the land changed under them
 - **Play with friends**: on the title screen or in the pause menu. *Host my world* gives a room code (`PURR-7K2Q`,
   with a Copy button and a badge at the top of the screen); friends choose *Join a friend* and paste it, picking a cat
   first if they don't have one. Up to 8 cats.
-  The host's browser runs the world: block changes, time of day, mice and fish, and items on the ground; each player
+  The host's browser runs the world: block changes, time of day, mice, fish and birds, and items on the ground; each player
   moves their own cat and keeps their own satchel, hunger and hearts. Nights fly by only when every cat sleeps.
   The host's save remembers each friend's cat (satchel, position, bed) for next time; a guest's own world is never
   touched. `Q` next to a friend's cat nuzzles it (hearts, and +½ heart each). In multiplayer the world doesn't pause behind the menu. The game ends when the host closes it.
