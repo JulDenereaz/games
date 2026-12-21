@@ -8,6 +8,7 @@ import { P, rgb, mix } from './palette.js';
 import { fbm1, rng, hash2 } from './noise.js';
 import { surfaceY } from './worldgen.js';
 import { nightAmount, duskAmount, skyColors } from './daynight.js';
+import { Backdrop } from './background.js';
 
 const WALL_SPRITE = { [W.DIRT]: 'dirtWall', [W.STONE]: 'stoneWall' };
 const ink = rgb(P.ink);
@@ -30,6 +31,7 @@ export class Renderer {
     this.v = this.view.getContext('2d');
     this.cam = { x: 0, y: 0 };
     this.lead = 0;
+    this.backdrop = new Backdrop();
     this.scale = 3;
     this.dpr = 1;
     this.resize();
@@ -55,6 +57,10 @@ export class Renderer {
     this.skyC = this.skyC || document.createElement('canvas');
     this.skyC.width = this.view.width; this.skyC.height = this.view.height;
     this.s = this.skyC.getContext('2d');
+    // the backdrop layers, drawn here first so the time of day can tint them all at once
+    this.bgC = this.bgC || document.createElement('canvas');
+    this.bgC.width = this.view.width; this.bgC.height = this.view.height;
+    this.bg = this.bgC.getContext('2d');
     if (!this.stars) {
       const r = rng(4242);
       this.stars = Array.from({ length: 90 }, () => [r(), r() * 0.7, r() * 6]);
@@ -98,7 +104,6 @@ export class Renderer {
     const clock = g.clock ?? 0.2, night = nightAmount(clock), dusk = duskAmount(clock);
     v.clearRect(0, 0, W_, H);
     this.sky(clock, night, time);
-    const tint = (c, k) => mix(mix(c, P.night1, night * k), P.dusk1, dusk * 0.25);
     // four background layers, each moving a little faster than the one behind it. They sit on the
     // average ground level around the camera (eased), so they peek over the land wherever you are.
     let avg = 0;
@@ -106,10 +111,16 @@ export class Renderer {
     for (let k = -4; k <= 4; k++) avg += surfaceY(ctx0 + k * 12, seed);
     avg = (avg / 9) * TS;
     this.groundRef = this.groundRef == null || Math.abs(this.groundRef - avg) > 60 * TS ? avg : this.groundRef + (avg - this.groundRef) * 0.02;
-    this.mountains(cx, cy, 0.08, 0.12, tint(P.mountain, 0.7), tint(P.mountainSnow, 0.7), seed + 40);
-    this.hills(cx, cy, 0.2, 0.25, tint(P.hillFar, 0.75), seed + 50, 45, 0.4);
-    this.hills(cx, cy, 0.4, 0.4, tint(P.hillNear, 0.8), seed + 60, 35, 0.44);
-    this.forest(cx, cy, 0.6, 0.55, tint(P.forest, 0.85), tint(P.forestDark, 0.85), seed + 70);
+    const b = this.bg;
+    b.clearRect(0, 0, W_, H);
+    this.backdrop.draw(b, cx, W_, H, seed, (L) => this.layerBase(cy, L.parY, L.at, L.lift));
+    // evening and night colours over the whole backdrop
+    b.globalCompositeOperation = 'source-atop';
+    if (night > 0) { b.globalAlpha = night * 0.78; b.fillStyle = P.night1; b.fillRect(0, 0, W_, H); }
+    if (dusk > 0) { b.globalAlpha = dusk * 0.25; b.fillStyle = P.dusk1; b.fillRect(0, 0, W_, H); }
+    b.globalAlpha = 1;
+    b.globalCompositeOperation = 'source-over';
+    v.drawImage(this.bgC, 0, 0);
 
     const tx0 = Math.floor(cx / TS) - 1, ty0 = Math.floor(cy / TS) - 1;
     const tx1 = Math.floor((cx + W_) / TS) + 1, ty1 = Math.floor((cy + H) / TS) + 1;
@@ -358,59 +369,6 @@ export class Renderer {
   layerBase(cy, follow, at, lift) {
     const screenGround = this.groundRef - cy;
     return this.h * at * (1 - follow) + (screenGround - lift) * follow;
-  }
-
-  // Far mountain range: sharp ridges, snow on the highest peaks.
-  mountains(cx, cy, par, parY, color, snow, seed) {
-    const v = this.v;
-    const base = this.layerBase(cy, parY, 0.36, 0);
-    for (let sx = 0; sx < this.w; sx++) {
-      const wx = cx * par + sx;
-      const n = fbm1(wx / 110, seed, 3);
-      const ridge = 1 - Math.abs(2 * n - 1);                 // turns soft noise into peaks
-      const hgt = ridge * 70 + fbm1(wx / 30, seed + 3, 2) * 12;
-      const top = Math.round(base - hgt);
-      if (top >= this.h) continue;
-      v.fillStyle = color; v.fillRect(sx, top, 1, this.h - top);
-      if (hgt > 66) { v.fillStyle = snow; v.fillRect(sx, top, 1, Math.min(2 + Math.round((hgt - 66) / 2), 7)); }
-    }
-  }
-
-  // Near forest line: rows of round tree crowns.
-  forest(cx, cy, par, parY, color, dark, seed) {
-    const v = this.v;
-    const base = this.layerBase(cy, parY, 0.5, 12);
-    const SP = 14;                                           // spacing between trees
-    for (let sx = 0; sx < this.w; sx++) {
-      const wx = cx * par + sx;
-      const ground = base - fbm1(wx / 120, seed, 2) * 30;
-      let top = ground, trunk = false;
-      const i0 = Math.floor(wx / SP);
-      for (let i = i0 - 1; i <= i0 + 1; i++) {
-        const tx = i * SP + hash2(i, 0, seed) * 6;            // tree centre
-        const r = 7 + hash2(i, 1, seed) * 5;                  // crown radius
-        const ch = ground - 14 - hash2(i, 2, seed) * 16;      // crown centre height
-        const d = wx - tx;
-        if (Math.abs(d) < r) top = Math.min(top, ch - Math.sqrt(r * r - d * d));
-        if (Math.abs(d) < 1.2) trunk = true;
-      }
-      const t = Math.round(top);
-      if (t >= this.h) continue;
-      v.fillStyle = color; v.fillRect(sx, t, 1, this.h - t);
-      v.fillStyle = dark; v.fillRect(sx, Math.round(ground) - 3, 1, this.h - Math.round(ground) + 3);
-      if (trunk) v.fillRect(sx, t + 4, 1, Math.max(0, Math.round(ground) - t - 4));
-    }
-  }
-
-  hills(cx, cy, par, parY, color, seed, amp, at) {
-    const v = this.v;
-    const base = this.layerBase(cy, parY, at, 6);
-    v.fillStyle = color;
-    for (let sx = 0; sx < this.w; sx++) {
-      const wx = cx * par + sx;
-      const top = Math.round(base - fbm1(wx / 90, seed, 3) * amp);
-      if (top < this.h) v.fillRect(sx, top, 1, this.h - top);
-    }
   }
 
   present() {

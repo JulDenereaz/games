@@ -85,7 +85,8 @@ A 2D pixel-art survival sandbox where you play a cat.
 - Survival: 9 hearts, hunger, fall damage only above 10 blocks; hunt mice in caves (crouching keeps them
   from noticing you) and fish in ponds (pounce in from the shore, or swipe up close); a mouse caught with a pounce
   earns a happy roll; eating (`F` or right click) is a short meal on the ground, head down, chomping
-- Four parallax background layers (snowy mountains, two rows of hills, a forest line)
+- Four parallax background layers (snowy mountains, two rows of hills, a forest line) in the same pixel-art style as the
+  world: painted once per 128 px segment by `js/background.js` and cached, tinted for dusk and night
 - Day/night cycle (3 minutes a day for now): dusk and dawn colours, stars and moon, dark nights where
   torches and the cat's own night sight light things up. `N` (or the pause menu) skips to night/day
 - Saved in the browser (IndexedDB): only the blocks you changed, plus the cat and its satchel
