@@ -1,6 +1,6 @@
 // Draws the world into a small low-resolution canvas, then scales it up by a whole number so
 // every pixel stays crisp.
-import { TS, CAT, REACH, LIGHT, INTERACT, BACKDROP } from './tuning.js';
+import { TS, CAT, REACH, LIGHT, INTERACT, BACKDROP, SHADOW } from './tuning.js';
 import { B, W, BLOCKS } from './blocks.js';
 import { atlas, sprite, catSprite, variantName, itemSpriteName } from './art.js';
 import { item } from './items.js';
@@ -9,6 +9,7 @@ import { fbm1, rng, hash2 } from './noise.js';
 import { surfaceY } from './worldgen.js';
 import { nightAmount, duskAmount, skyColors } from './daynight.js';
 import { Backdrop } from './background.js';
+import { lightAt, shadeMap } from './shadows.js';
 
 const WALL_SPRITE = { [W.DIRT]: 'dirtWall', [W.STONE]: 'stoneWall' };
 const ink = rgb(P.ink);
@@ -81,6 +82,11 @@ export class Renderer {
     this.bgC = this.bgC || document.createElement('canvas');
     this.bgC.width = this.view.width; this.bgC.height = this.view.height;
     this.bg = this.bgC.getContext('2d');
+    // the shade from the sun and the moon, drawn at full view size before it darkens the world
+    this.shadeC = this.shadeC || document.createElement('canvas');
+    this.shadeC.width = this.view.width; this.shadeC.height = this.view.height;
+    this.sh = this.shadeC.getContext('2d');
+    this.sh.imageSmoothingEnabled = false;
     if (!this.stars) {
       const r = rng(4242);
       this.stars = Array.from({ length: 90 }, () => [r(), r() * 0.7, r() * 6]);
@@ -174,7 +180,7 @@ export class Renderer {
     if (dusk > 0) { b.globalAlpha = dusk * 0.25; b.fillStyle = P.dusk1; b.fillRect(0, 0, W_, H); }
     b.globalAlpha = 1;
     b.globalCompositeOperation = 'source-over';
-    v.drawImage(this.bgC, 0, 0);
+    // (laid behind the world later, once the world has its shadows)
 
     const tx0 = Math.floor(cx / TS) - 1, ty0 = Math.floor(cy / TS) - 1;
     const tx1 = Math.floor((cx + W_) / TS) + 1, ty1 = Math.floor((cy + H) / TS) + 1;
@@ -345,6 +351,12 @@ export class Renderer {
       if ((tx >= tx0 && tx <= tx1 && ty >= ty0 && ty <= ty1) || world.get(tx, ty) !== B.TORCH) continue;
       torches.push([tx * TS + 8 - cx, ty * TS + 5 - cy]);
     }
+    const light = lightAt(clock);
+    const shade = light.strength * (1 - under);
+    if (shade > 0.01) this.shade(world, cx, cy, light.angle, shade, torches, flick);
+    v.globalCompositeOperation = 'destination-over';
+    v.drawImage(this.bgC, 0, 0);
+    v.globalCompositeOperation = 'source-over';
     if (dark > 0.01) {
       const d = this.d;
       d.globalCompositeOperation = 'source-over';
@@ -423,6 +435,39 @@ export class Renderer {
       v.strokeStyle = 'rgba(255,255,255,0.3)';
       v.beginPath(); v.arc(cat.cx - cx, cat.cy - cy, REACH, 0, Math.PI * 2); v.stroke();
     }
+  }
+
+  // Shadows from the sun or the moon (see shadows.js): worked out on a grid of SHADOW.cell px a
+  // little larger than the view (so things just off-screen still cast theirs), lifted around
+  // torches, then laid over everything drawn so far.
+  shade(world, cx, cy, angle, strength, torches, flick) {
+    const c = SHADOW.cell, m = 8 * TS;
+    const x0 = Math.floor((cx - m) / c) * c, y0 = Math.floor((cy - m) / c) * c;
+    const w = Math.ceil((this.w + 2 * m) / c) + 1, h = Math.ceil((this.h + m) / c) + 1;
+    if (!this.shadeGrid || this.shadeGrid.width !== w || this.shadeGrid.height !== h) {
+      this.shadeGrid = document.createElement('canvas');
+      this.shadeGrid.width = w; this.shadeGrid.height = h;
+      this.shadeImg = new ImageData(w, h);
+      this.shadeVals = new Float32Array(w * h);
+      const [r, g, b] = rgb(P.shadow), px = this.shadeImg.data;
+      for (let i = 0; i < w * h; i++) { px[i * 4] = r; px[i * 4 + 1] = g; px[i * 4 + 2] = b; }
+    }
+    const vals = shadeMap(world, x0, y0, w, h, c, angle, this.shadeVals), px = this.shadeImg.data;
+    for (let i = 0; i < w * h; i++) px[i * 4 + 3] = vals[i] * 255;
+    this.shadeGrid.getContext('2d').putImageData(this.shadeImg, 0, 0);
+    const sh = this.sh;
+    sh.globalCompositeOperation = 'source-over';
+    sh.clearRect(0, 0, this.w, this.h);
+    sh.drawImage(this.shadeGrid, x0 - cx, y0 - cy, w * c, h * c);
+    sh.globalCompositeOperation = 'destination-out';
+    const R = LIGHT.torchRadius * (flick ? 1.03 : 1);
+    for (const [x, y] of torches) sh.drawImage(this.lightMask, x - R, y - R, R * 2, R * 2);
+    const v = this.v;
+    v.globalCompositeOperation = 'source-atop';
+    v.globalAlpha = strength;
+    v.drawImage(this.shadeC, 0, 0);
+    v.globalAlpha = 1;
+    v.globalCompositeOperation = 'source-over';
   }
 
   // Sky gradient, stars, sun and moon.

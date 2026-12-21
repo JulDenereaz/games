@@ -110,6 +110,9 @@ A 2D pixel-art survival sandbox where you play a cat.
   world: painted once per 128 px segment by `js/background.js` and cached, tinted for dusk and night
 - Day/night cycle (3 minutes a day for now): dusk and dawn colours, stars and moon, dark nights where
   torches and the cat's own night sight light things up. `N` (or the pause menu) skips to night/day
+- Shadows from the sun and the moon (`js/shadows.js`): long and slanted in the morning and evening,
+  short at noon; trees, hills and overhangs shade what lies behind them, leaves let some light
+  through, and torches light up the shade
 - Saved in the browser (IndexedDB): only the blocks you changed, plus the cat and its satchel. Saves from before
   v2 (the biomes) are reset, since the land changed under them
 - **Play with friends**: on the title screen or in the pause menu. *Host my world* gives a room code (`PURR-7K2Q`,

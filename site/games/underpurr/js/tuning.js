@@ -188,6 +188,20 @@ export const LIGHT = {
   catSight: 46,                     // cats see a little in the dark
 };
 
+// Shadows from the sun and the moon (see shadows.js)
+export const SHADOW = {
+  sun: 0.45,                        // darkness of a full shadow by day
+  moon: 0.3,                        // … and by moonlight (on top of the night)
+  fadeIn: 0.35,                     // shadows grow from nothing as the sun rises to this height (0..1)
+  lowest: 0.3,                      // the light never comes in flatter than this (radians), so
+                                    //   evening shadows stay a few trees long
+  depth: 20,                        // px of ground the light gets through
+  skin: 4, skinFade: 10,            // px: a shadow on the ground shows this deep, then fades out
+  reach: 26 * TS,                   // a shadow fades out over about this distance from its caster
+  leaves: 0.24, pine: 0.32, log: 0.7, water: 0.04,   // how much light these stop, per px, next to ground
+  cell: 2,                          // shadow detail in px
+};
+
 // Multiplayer (see multiplayer.js)
 export const NET = {
   catRate: 20,                      // own cat updates sent per second

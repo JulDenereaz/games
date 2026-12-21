@@ -31,6 +31,7 @@ export const P = {
   dusk0: '#5d5a92', dusk1: '#d9846e', dusk2: '#f5b866',
   night0: '#121029', night1: '#221f45', night2: '#3b2f55',
   nightShade: '#0f0c20',  // colour of the darkness at night and deep underground
+  shadow: '#1c1838',      // colour of the shade from the sun and the moon
   sun: '#fff0b0', sunEdge: '#f6b94a', moon: '#efe6d2', moonShade: '#c9bfae', star: '#fbf3dc',
   // background layers, far → near (further = paler and bluer)
   mountain: '#a9b6cc', mountainSnow: '#e9eef2', hillFar: '#93b9b4', hillNear: '#6f9c86', forest: '#4f7a5c', forestDark: '#41654d',
