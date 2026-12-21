@@ -79,6 +79,18 @@ test('the water brakes a leap: a short glide, not a long drift', () => {
   }
 });
 
+test('floating still in water: the cat settles, no bobbing up and down', () => {
+  const w = arena({ build: pond });
+  for (let x = -10; x <= 40; x++) w.set(x, FLOOR + 3, B.DIRT);
+  const cat = new Cat(20 * TS, (FLOOR + 1) * TS);           // let go under the surface
+  const ys = [];
+  run(cat, w, keys(), 4, (c, i) => { if (i >= 180) ys.push(c.y); });
+  assert.ok(cat.water, 'still in the water');
+  const spread = Math.max(...ys) - Math.min(...ys);
+  assert.ok(spread < 0.05, `floats steadily (moves ${spread.toFixed(2)} px)`);
+  assert.ok(!cat.water || cat.cy - FLOOR * TS < 8, `with the head above the surface (${(cat.cy - FLOOR * TS).toFixed(1)})`);
+});
+
 test('a soaked cat standing still shakes the water off', () => {
   const w = arena();
   const cat = new Cat(0, 0); standAt(cat, 3);

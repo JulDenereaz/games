@@ -73,6 +73,9 @@ export const CAT = {
   swimMax: 60,
   swimUp: 110,
   waterGravity: 0.3,
+  floatDepth: 6,                    // the cat floats with its middle this far under the surface (px)…
+  floatSpring: 6,                   // …easing there smoothly (per second)
+  floatSink: 12,                    // …sinking back down at most this fast
   waterEntryKeep: 0.7,              // a leap into water keeps this share of its speed through the splash…
   waterDragX: 5,                    // …then glides on, losing this share of its extra speed per second…
   waterDragY: 6,                    // …and dives a little way before floating back up

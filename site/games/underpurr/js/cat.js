@@ -142,7 +142,11 @@ export class Cat {
     if (this.water) {
       // float with the head above the surface; S dives, Space swims up faster
       const head = !inWater(world, this.cx, this.cy - 6);
-      let target = head ? 12 : -T.swimUp * 0.7;
+      // ease toward floating height (head just above the surface) instead of bobbing around it
+      let surface = Math.floor(this.cy / TS);
+      while (surface > 0 && inWater(world, this.cx, (surface - 1) * TS)) surface--;
+      const rest = surface * TS + T.floatDepth - this.cy;
+      let target = Math.max(-T.swimUp * 0.7, Math.min(T.floatSink, rest * T.floatSpring));
       if (inp.held('down')) target = T.swimMax;
       else if (jumpHeld && !head) target = -T.swimUp;
       // falling in keeps some of its speed: a short dive, then the cat floats back up
