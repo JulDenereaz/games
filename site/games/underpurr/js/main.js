@@ -825,7 +825,7 @@ function updateTags(others) {
     if (!el) { el = document.createElement('span'); $('tags').appendChild(el); tagEls.set(o.id, el); }
     if (el.textContent !== o.name) el.textContent = o.name;
     el.style.left = (o.x + o.w / 2 - Math.round(renderer.cam.x)) * k + 'px';
-    el.style.top = (o.y + o.h - 20 + o.oy - Math.round(renderer.cam.y)) * k + 'px';
+    el.style.top = (o.y + o.h - 20 + o.oy - (renderer.camY ?? Math.round(renderer.cam.y))) * k + 'px';
     seen.add(o.id);
   }
   for (const [id, el] of tagEls) if (!seen.has(id)) { el.remove(); tagEls.delete(id); }

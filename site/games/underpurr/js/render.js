@@ -130,16 +130,25 @@ export class Renderer {
     const lead = Math.max(-36, Math.min(36, cat.vx * 0.22));
     this.lead = snap ? lead : this.lead + (lead - this.lead) * Math.min(1, dt * 2.5);
     const tx = cat.cx - this.w / 2 + this.lead;
-    const ty = cat.cy - this.h * 0.56 + Math.max(0, cat.vy) * 0.12;
-    if (snap) { this.cam.x = tx; this.cam.y = ty; return; }
+    // look down only on a real fall: small drops and paddling must not jiggle the view
+    const fall = cat.onGround || cat.water ? 0 : Math.max(0, cat.vy - 200);
+    const ty = cat.cy - this.h * 0.56 + fall * 0.12;
+    if (snap) { this.cam.x = tx; this.cam.y = this.camY = ty; return; }
     this.cam.x += (tx - this.cam.x) * Math.min(1, dt * 4.5);
-    this.cam.y += (ty - this.cam.y) * Math.min(1, dt * (cat.vy > 200 ? 9 : 5));
+    this.cam.y += (ty - this.cam.y) * Math.min(1, dt * (5 + Math.min(1, fall / 100) * 4));
+  }
+
+  // whole pixels to draw at; vertically it only moves past a small margin, so a camera
+  // hovering around a half pixel does not flick the whole screen up and down
+  pixelCam() {
+    if (this.camY === undefined || Math.abs(this.cam.y - this.camY) > 0.7) this.camY = Math.round(this.cam.y);
+    return { cx: Math.round(this.cam.x), cy: this.camY };
   }
 
   draw(g) {
     const { world, cat, critters, drops, dig, time, seed } = g;
     const v = this.v, W_ = this.w, H = this.h;
-    const cx = Math.round(this.cam.x), cy = Math.round(this.cam.y);
+    const { cx, cy } = this.pixelCam();
 
     // sky and two layers of distant hills (parallax)
     const clock = g.clock ?? 0.2, night = nightAmount(clock), dusk = duskAmount(clock);
