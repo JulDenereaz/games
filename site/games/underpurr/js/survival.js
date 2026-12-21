@@ -4,10 +4,11 @@ import { SURVIVAL as S, CAT } from './tuning.js';
 export class Survival {
   constructor() { this.hp = S.maxHp; this.hunger = S.maxHunger; this.starveT = 0; this.regenT = 0; this.hurtT = 0; }
 
-  update(dt, activity, digging, asleep = false) {
+  update(dt, activity, digging, asleep = false, wet = 0) {
     let mul = 1;
     if (activity && S.activeMul[activity]) mul = S.activeMul[activity];
     if (digging) mul = Math.max(mul, S.activeMul.dig);
+    mul *= 1 + (S.wetMul - 1) * wet;
     this.hunger = Math.max(0, this.hunger - S.hungerPerSec * mul * dt);
     this.hurtT = Math.max(0, this.hurtT - dt);
     if (this.hunger <= 0) {

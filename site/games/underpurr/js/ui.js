@@ -56,6 +56,19 @@ export class UI {
       const f = Math.max(0, Math.min(2, s.hp - i * 2));
       sprite(v, 'heart' + f, 5 + i * 10, 5 + (hurt && i % 2 ? 1 : 0));
     }
+    // wet fur: a water drop beside the hearts, emptying as the cat dries
+    const wet = this.g.cat?.wet || 0;
+    if (wet > 0.02) {
+      const DROP = ['..#..', '.#a#.', '#aab#', '#abb#', '.###.'];
+      const fill = Math.ceil(wet * 4);              // rows still full, from the bottom
+      v.fillStyle = 'rgba(42,30,36,0.45)'; v.fillRect(100, 2, 11, 14);
+      for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) {
+        const ch = DROP[j][i];
+        if (ch === '.') continue;
+        v.fillStyle = ch === '#' ? P.ink : 4 - j < fill || j === 4 ? (ch === 'a' ? P.water3 : P.water1) : P.ui1;
+        v.fillRect(103 + i, 5 + j * 2, 1, 2);
+      }
+    }
     // hunger (top-right)
     const low = s.hunger < 4 && Math.floor(performance.now() / 300) % 2;
     for (let i = 0; i < SURVIVAL.maxHunger / 2; i++) {

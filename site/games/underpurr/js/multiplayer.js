@@ -12,10 +12,10 @@ import { Net, playerId } from './net.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 
-// Own cat → a compact array: x, y, vx, vy, face, anim, state, draw offset, flags.
+// Own cat → a compact array: x, y, vx, vy, face, anim, state, draw offset, flags, wetness.
 function packCat(c) {
   const flags = (c.pouncingNow ? 1 : 0) | (c.onGround ? 2 : 0) | (c.water ? 4 : 0);
-  return [r1(c.x), r1(c.y), Math.round(c.vx), Math.round(c.vy), c.face, c.anim, c.state, r1(c.offY || 0), flags];
+  return [r1(c.x), r1(c.y), Math.round(c.vx), Math.round(c.vy), c.face, c.anim, c.state, r1(c.offY || 0), flags, Math.round((c.wet || 0) * 20) / 20];
 }
 
 // Another player's cat: its latest state (the host's critters and items react to it) and a short
@@ -23,14 +23,14 @@ function packCat(c) {
 class RemoteCat {
   constructor(id, name, coat) {
     Object.assign(this, { id, name, coat, w: T.w, h: T.h, x: 0, y: 0, vx: 0, vy: 0, face: 1, anim: 'stand', state: 'move', oy: 0,
-      pouncingNow: false, onGround: true, water: false, seen: false, buf: [], last: null });
+      pouncingNow: false, onGround: true, water: false, wet: 0, fxWater: false, seen: false, buf: [], last: null });
   }
   get cx() { return this.x + this.w / 2; }
   get cy() { return this.y + this.h / 2; }
 
   push(c, now) {
-    const [x, y, vx, vy, face, anim, state, oy, flags] = c;
-    Object.assign(this, { x, y, vx, vy, face, anim, state, oy, pouncingNow: !!(flags & 1), onGround: !!(flags & 2), water: !!(flags & 4) });
+    const [x, y, vx, vy, face, anim, state, oy, flags, wet = 0] = c;
+    Object.assign(this, { x, y, vx, vy, face, anim, state, oy, wet, pouncingNow: !!(flags & 1), onGround: !!(flags & 2), water: !!(flags & 4) });
     this.last = c;
     this.seen = true;
     this.buf.push({ t: now, x, y, face, anim, state, oy });
@@ -46,7 +46,7 @@ class RemoteCat {
     const far = Math.abs(c.x - a.x) > 64 || Math.abs(c.y - a.y) > 64;      // respawned: don't slide there
     const s = k >= 1 || far ? c : a;
     return { id: this.id, name: this.name, coat: this.coat, x: far ? c.x : a.x + (c.x - a.x) * k, y: far ? c.y : a.y + (c.y - a.y) * k,
-      w: this.w, h: this.h, face: s.face, anim: s.anim, state: s.state, oy: s.oy };
+      w: this.w, h: this.h, face: s.face, anim: s.anim, state: s.state, oy: s.oy, wet: this.wet };
   }
 }
 

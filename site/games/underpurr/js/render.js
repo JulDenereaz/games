@@ -86,6 +86,36 @@ export class Renderer {
     }
   }
 
+  // Draw a cat sprite (24×24, through `draw(ctx, x, y)`), soaked-looking when wet > 0: darker,
+  // bluish fur with a few wet shines, clumped into spikes along the back.
+  wetCat(draw, x, y, wet) {
+    if (wet <= 0.02) { draw(this.v, x, y); return; }
+    if (!this.wetC) { this.wetC = document.createElement('canvas'); this.wetC.width = this.wetC.height = 26; this.wc = this.wetC.getContext('2d', { willReadFrequently: true }); }
+    const c = this.wc, k = Math.min(1, wet * 1.6);
+    c.globalCompositeOperation = 'source-over';
+    c.clearRect(0, 0, 26, 26);
+    draw(c, 1, 1);
+    // wet fur clumps: little spikes sticking up where the back meets the air
+    const img = c.getImageData(0, 0, 26, 26), d = img.data;
+    const spikes = [];
+    for (let px = 2; px < 24; px += 3) {
+      for (let py = 1; py < 24; py++) {
+        if (d[(py * 26 + px) * 4 + 3]) { if (py > 2 && d[((py + 1) * 26 + px) * 4 + 3]) spikes.push([px, py]); break; }
+      }
+    }
+    c.globalCompositeOperation = 'source-atop';
+    c.globalAlpha = 0.42 * k; c.fillStyle = P.water0; c.fillRect(0, 0, 26, 26);
+    c.globalAlpha = 0.5 * k; c.fillStyle = P.water3;
+    for (let i = 0; i < spikes.length; i += 2) c.fillRect(spikes[i][0], spikes[i][1] + 1, 1, 1);    // shine
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+    if (k > 0.35) {
+      c.fillStyle = P.ink;
+      for (let i = 1; i < spikes.length - 1; i += 2) c.fillRect(spikes[i][0], spikes[i][1] - 1, 1, 1);
+    }
+    this.v.drawImage(this.wetC, x - 1, y - 1);
+  }
+
   get w() { return this.view.width; }
   get h() { return this.view.height; }
 
@@ -173,11 +203,12 @@ export class Renderer {
     // friends' cats (multiplayer), then this player's cat (sprite bottom-centre on the hitbox bottom-centre)
     for (const o of g.others || []) {
       const bed = o.state === 'sleep' && world.get(Math.floor((o.x + o.w / 2) / TS), Math.floor((o.y + o.h / 2) / TS)) === B.BED;
-      catSprite(v, o.coat, `cat_${o.anim}${o.face > 0 ? 'R' : 'L'}`, Math.round(o.x + o.w / 2 - 12 - cx), Math.round(o.y + o.h - 24 + o.oy - (bed ? 3 : 0) - cy));
+      this.wetCat((c, x, y) => catSprite(c, o.coat, `cat_${o.anim}${o.face > 0 ? 'R' : 'L'}`, x, y),
+        Math.round(o.x + o.w / 2 - 12 - cx), Math.round(o.y + o.h - 24 + o.oy - (bed ? 3 : 0) - cy), o.wet || 0);
     }
     const blink = g.hurtT > 0 && Math.floor(time * 20) % 2;
     const onBed = cat.state === 'sleep' && world.get(Math.floor(cat.cx / TS), Math.floor(cat.cy / TS)) === B.BED;
-    if (!blink) sprite(v, cat.sprite(), Math.round(cat.cx - 12 - cx), Math.round(cat.y + cat.h - 24 + cat.offY - (onBed ? 3 : 0) - cy));
+    if (!blink) this.wetCat((c, x, y) => sprite(c, cat.sprite(), x, y), Math.round(cat.cx - 12 - cx), Math.round(cat.y + cat.h - 24 + cat.offY - (onBed ? 3 : 0) - cy), cat.wet);
 
     // a meal on the ground in front of the cat, getting smaller with each bite
     if (cat.state === 'eat' && g.eating) {
@@ -251,6 +282,9 @@ export class Renderer {
       sprite(v, variantName(top ? 'waterTop' : 'water', tx + Math.floor(time * 1.5), ty), tx * TS - cx, ty * TS - cy);
       v.globalAlpha = 1;
     }
+
+    // splashes and drips (over the water, under the night)
+    if (g.particles) g.particles.draw(v, cx, cy);
 
     // darkness: night on the surface, depth underground. Torches and the cat's eyes cut through it.
     const depth = cat.cy / TS - surfaceY(Math.floor(cat.cx / TS), seed);

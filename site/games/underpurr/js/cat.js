@@ -18,7 +18,7 @@ export class Cat {
       state: 'move', onGround: false, coyote: 0, jumpBuf: 0,
       holdDir: 0, holdT: 0, charge: 0, stamina: T.stamina, peakY: y,
       pouncing: false, pounceGrace: 0, swipeT: 0, rollT: 0, wallDir: 0, lockT: 0, stepOff: 0, hopT: 0, hopFrom: 0, climbPhase: 0, skidT: 0, landT: 0,
-      anim: 'stand', animT: 0, idleT: 0, water: false, digging: false,
+      anim: 'stand', animT: 0, idleT: 0, water: false, digging: false, wet: 0, stillT: 0,
       activity: null, events: [],
     });
   }
@@ -49,9 +49,13 @@ export class Cat {
     const log = this.overLog(world);
     const jumpPress = inp.pressed('jump');
     this.jumpBuf = jumpPress ? T.jumpBuffer : Math.max(0, this.jumpBuf - dt);
+    const wasWater = this.water;
     this.water = inWater(world, this.cx, this.cy);
+    if (this.water !== wasWater && this.state !== 'trunk') this.events.push({ type: this.water ? 'splash' : 'unsplash', vx: this.vx, vy: this.vy });
+    if (this.water) this.wet = 1;
+    else this.wet = Math.max(0, this.wet - dt / T.dryTime);
 
-    if (this.state === 'scratch' || this.state === 'sleep' || this.state === 'eat' || this.state === 'nuzzle') this.stepBusy(dt, inp, world, dir);
+    if (this.state === 'scratch' || this.state === 'sleep' || this.state === 'eat' || this.state === 'nuzzle' || this.state === 'shake') this.stepBusy(dt, inp, world, dir);
     else if (this.state === 'charge') this.stepCharge(dt, inp, world, aim);
     else if (this.state === 'cling') this.stepCling(dt, inp, world, dir);
     else if (this.state === 'trunk') this.stepTrunk(dt, inp, world, dir);
@@ -102,8 +106,15 @@ export class Cat {
     if (dir && dir === this.holdDir) this.holdT += dt; else { this.holdDir = dir; this.holdT = 0; }
     const trot = this.holdT > T.trotAfter;
     const run = inp.held('run') && !this.water;
-    const target = dir * (run ? T.run : trot ? T.trot : T.walk) * (this.water ? 0.55 : 1);
-    if (wasGround) {
+    const target = dir * (run ? T.run : trot ? T.trot : T.walk) * (this.water ? 0.55 : 1 - T.wetSlow * this.wet);
+    if (this.water) {
+      // paddling: a leap into the water glides on and slows down gently (no sudden stop)
+      const cap = T.trot * 0.55;
+      if (Math.abs(this.vx) > cap) {
+        this.vx -= (this.vx - Math.sign(this.vx) * cap) * Math.min(1, T.waterDragX * dt);
+        if (dir && dir !== Math.sign(this.vx)) this.vx = approach(this.vx, 0, T.swimAccel * dt);
+      } else this.vx = dir ? approach(this.vx, target, T.swimAccel * dt) : approach(this.vx, 0, T.swimAccel * 0.6 * dt);
+    } else if (wasGround) {
       if (dir && Math.sign(this.vx) === -dir && Math.abs(this.vx) > 40) { this.vx = approach(this.vx, 0, T.turn * dt); this.skidT = 0.12; }
       else if (this.rollT > 0) this.vx = approach(this.vx, 0, T.decel * 0.25 * dt);   // the roll carries on a bit
       else this.vx = dir ? steer(this.vx, target, (run ? T.runAccel : T.accel) * dt, T.decel * dt) : approach(this.vx, 0, T.decel * dt);
@@ -115,7 +126,6 @@ export class Cat {
       this.vx = dir ? steer(this.vx, airTarget, T.airAccel * dt, T.airDrag * dt) : approach(this.vx, 0, T.airDrag * dt);
     }
     if (dir && this.lockT <= 0) this.face = dir;
-    if (this.water) this.vx = Math.max(-T.trot * 0.55, Math.min(T.trot * 0.55, this.vx));
 
     // Space held on the ground (or still held when landing): wind up a pounce.
     // There is no plain jump: every leap is a pounce. No leaping out of water either.
@@ -132,7 +142,9 @@ export class Cat {
       let target = head ? 12 : -T.swimUp * 0.7;
       if (inp.held('down')) target = T.swimMax;
       else if (jumpHeld && !head) target = -T.swimUp;
-      this.vy = approach(this.vy, target, 520 * dt);
+      // falling in keeps some of its speed: a short dive, then the cat floats back up
+      if (this.vy > target + 40) this.vy += (target - this.vy) * Math.min(1, T.waterDragY * dt);
+      else this.vy = approach(this.vy, target, 520 * dt);
       this.activity = 'swim';
       this.pouncing = false;
     } else if (!this.onGround) {
@@ -163,6 +175,11 @@ export class Cat {
 
     if (!wasGround && nowGround && this.vy >= 0) this.land();
     this.onGround = nowGround;
+    // soaked and standing still on dry ground: shake the water off
+    if (nowGround && !this.water && !dir && Math.abs(this.vx) < 5 && this.wet > 0.5) {
+      this.stillT += dt;
+      if (this.stillT > T.shakeAfter) { this.stillT = 0; this.startBusy('shake', this.cx, this.face, T.shakeTime); this.events.push({ type: 'shake' }); return; }
+    } else this.stillT = 0;
     if (nowGround || this.water) this.peakY = this.y; else this.peakY = Math.min(this.peakY, this.y);
 
     // grab a wall: in the air, pushing into a climbable wall (or pouncing into it)
@@ -404,6 +421,7 @@ export class Cat {
     } else if (this.state === 'scratch') a = 'scratch' + (Math.floor(t * 9) % 2);
     else if (this.state === 'eat') a = 'eat' + (Math.floor(t * 6) % 2);
     else if (this.state === 'nuzzle') a = 'nuzzle' + (Math.floor(t * 3.5) % 2);
+    else if (this.state === 'shake') a = 'shake' + (Math.floor(t * 16) % 2);
     else if (this.state === 'sleep') a = 'sleep' + (Math.floor(t * 0.8) % 2);
     else if (this.rollT > 0) {
       a = 'roll' + (Math.floor((1 - this.rollT / T.rollTime) * 6) % 4);
@@ -450,8 +468,9 @@ export class Cat {
     this.onGround = grounded(world, this);
     this.peakY = this.y;
     const stop = dir || inp.pressed('left') || inp.pressed('right') || inp.pressed('up');
-    if (this.state === 'scratch' || this.state === 'eat' || this.state === 'nuzzle') {
-      const done = { scratch: 'scratched', eat: 'ate', nuzzle: 'nuzzled' }[this.state];
+    if (this.state === 'scratch' || this.state === 'eat' || this.state === 'nuzzle' || this.state === 'shake') {
+      const done = { scratch: 'scratched', eat: 'ate', nuzzle: 'nuzzled', shake: 'shook' }[this.state];
+      if (this.state === 'shake') this.wet = Math.max(T.shakeKeep, this.wet - dt * (1 - T.shakeKeep) / T.shakeTime);
       this.busyT -= dt;
       if (this.busyT <= 0) { this.state = 'move'; this.events.push({ type: done }); }
       else if (stop) { this.state = 'move'; if (done === 'ate') this.events.push({ type: 'eatStop' }); }

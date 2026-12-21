@@ -18,6 +18,7 @@ import { UI } from './ui.js';
 import { boxFree } from './physics.js';
 import { loadSave, writeSave, clearSave } from './save.js';
 import { Multiplayer, NetCritters, NetDrops } from './multiplayer.js';
+import { Particles } from './particles.js';
 
 const STEP = 1 / 60;
 const $ = (id) => document.getElementById(id);
@@ -34,7 +35,7 @@ const NEEDS_FLOOR = new Set([B.TORCH, B.POST, B.KILN, B.BED]);
 
 const game = {
   world: null, cat: null, inv: new Inventory(), survival: new Survival(),
-  critters: new Critters(), drops: new Drops(),
+  critters: new Critters(), drops: new Drops(), particles: new Particles(),
   dig: { target: null, progress: 0 }, aim: { x: 0, y: 0 },
   time: 0, clock: 0.08, seed: 0, coat: 'ginger', catName: 'Mochi', sharpT: 0, sleptAtNight: false, spawn: null, debug: false, paused: true, hints: {}, saveT: 0,
   guestSaves: {},     // multiplayer: friends' cats in this world, by player id
@@ -310,7 +311,13 @@ function update(dt) {
 
   cat.step(dt, input, world, game.aim);
   for (const e of cat.events) {
-    if (e.type === 'land') {
+    if (e.type === 'splash' || e.type === 'unsplash') {
+      const power = Math.min(1, Math.hypot(e.vx, e.vy) / 450);
+      if (e.type === 'splash' && power > 0.12) {
+        game.particles.splash(cat.cx, waterTop(cat.cx, cat.cy), power, e.vx);
+        if (power > 0.3) hint('wet', 'Splash! Wet fur makes a cat slower and hungrier until it dries. Stand still to shake it off, or dry by a torch.');
+      } else if (e.type === 'unsplash' && power > 0.1) game.particles.ripple(cat.cx, waterTop(cat.cx, cat.cy + 8));
+    } else if (e.type === 'land') {
       const dmg = survival.fallDamage(e.fall);
       if (dmg) { survival.damage(dmg, 'fall'); ui.toast(e.fall > 20 ? 'Oof! Even cats have limits.' : 'Ouch, that was a long way down.', 1600); }
     } else if (e.type === 'scratched') {
@@ -341,7 +348,9 @@ function update(dt) {
   }
   game.drops.update(dt, world, cats, (who, id, n) => (who === cat ? game.inv.add(id, n) : mp.give(who, id, n)));
   const asleep = cat.state === 'sleep';
-  survival.update(dt, cat.activity, cat.digging, asleep);
+  survival.update(dt, cat.activity, cat.digging, asleep, cat.wet);
+  if (cat.wet > 0 && !cat.water && torchNear(cat)) cat.wet = Math.max(0, cat.wet - dt / 6);   // a torch dries fur fast
+  catFx(dt);
   game.sharpT = Math.max(0, game.sharpT - dt);
   // asleep at night: time flies until morning (in multiplayer once every cat sleeps; the host keeps
   // the clock), then the cat wakes up by itself
@@ -358,6 +367,40 @@ function update(dt) {
   if (game.saveT >= AUTOSAVE_EVERY) { game.saveT = 0; save(); }
   mp.update(dt);
   input.endStep();
+}
+
+// ------------------------------------------------------------------------------------------
+// Water effects for every cat on screen: splashes, drips from wet fur, the spray of a shake
+
+// y of the water surface above (x, y)
+function waterTop(x, y) {
+  const tx = Math.floor(x / TS);
+  let ty = Math.floor(y / TS);
+  while (game.world.get(tx, ty - 1) === B.WATER) ty--;
+  return ty * TS + 1;
+}
+
+function torchNear(cat) {
+  const tx = Math.floor(cat.cx / TS), ty = Math.floor(cat.cy / TS);
+  for (let y = ty - 3; y <= ty + 3; y++) for (let x = tx - 3; x <= tx + 3; x++) if (game.world.get(x, y) === B.TORCH) return true;
+  return false;
+}
+
+function catFx(dt) {
+  const fx = game.particles;
+  const cats = [game.cat, ...mp.remotes.values()];
+  for (const c of cats) {
+    if (c !== game.cat && !c.seen) continue;
+    // other players' cats: splash when they go in (our own cat does it from its events)
+    if (c !== game.cat) {
+      if (c.water && c.fxWater === false && Math.abs(c.vy) + Math.abs(c.vx) > 60) fx.splash(c.cx, waterTop(c.cx, c.cy), Math.min(1, Math.hypot(c.vx, c.vy) / 450), c.vx);
+      c.fxWater = c.water;
+    }
+    if (c.state === 'shake') fx.spray(c.cx, c.cy);
+    else if (!c.water && c.wet > 0.05 && rand() < c.wet * dt * 7) fx.drip(c.cx, c.y + c.h);
+    if (c.water && Math.abs(c.vx) > 20 && rand() < dt * 5) fx.ripple(c.cx, waterTop(c.cx, c.cy));
+  }
+  fx.update(dt, game.world);
 }
 
 // ------------------------------------------------------------------------------------------
@@ -504,7 +547,7 @@ const CONTROLS = `<table>
 <tr><td>Shift</td><td>Run (makes you hungry faster).</td></tr>
 <tr><td>Space (hold)</td><td>Crouch and wind up a pounce, then release to leap onto the block under the cursor. A tap is a small hop. The dotted path shows the leap; it turns red while you need more wind-up to reach. Crouching also keeps mice from noticing you.</td></tr>
 <tr><td>W / ↑</td><td>Climb: next to a dirt, grass or plank wall (or pounce into one), and up tree trunks. On a wall S slides down and Space leaps off. Leaves hold you up; S drops through.</td></tr>
-<tr><td>Water</td><td>Cats paddle, they don't jump: swim to the shore to climb out. S dives.</td></tr>
+<tr><td>Water</td><td>Cats paddle, they don't jump: swim to the shore to climb out. S dives. Wet fur makes you slower and hungrier until it dries: stand still to shake it off, or sit by a torch.</td></tr>
 <tr><td>Left mouse</td><td>Paw swipe: catches a mouse or fish right in front of you. Hold it on a block to dig.</td></tr>
 <tr><td>Right mouse</td><td>Place the selected block, or eat the selected food.</td></tr>
 <tr><td>1-9, wheel</td><td>Choose a hotbar slot.</td></tr>

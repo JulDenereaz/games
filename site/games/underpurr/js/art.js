@@ -526,6 +526,16 @@ function definePoses() {
       eye: 'closed',
     };
   }
+  // shaking off water: fur fluffed up, the whole body twisting side to side
+  for (let i = 0; i < 2; i++) {
+    const s = i ? 1 : -1;
+    CAT_POSES['shake' + i] = {
+      body: { cx: 11.5 + s * 0.8, cy: 18, rx: 7, ry: 3.4 }, head: { cx: 18 - s * 0.9, cy: 14.5, r: 3.3 },
+      legs: legs(9, 17, [0, 0, 0, 0], 19, 23, [-s, s, s, -s]),
+      tail: [[5.5, 17.5], [3.5 + s, 15.5], [2.5 - s, 13], [3 + s * 2, 10.5]],
+      eye: 'closed',
+    };
+  }
   // nuzzling a friend: head stretched forward and up, eyes shut, tail high, rubbing up and down
   for (let i = 0; i < 2; i++) {
     CAT_POSES['nuzzle' + i] = {

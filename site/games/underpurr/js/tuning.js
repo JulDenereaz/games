@@ -70,6 +70,15 @@ export const CAT = {
   swimMax: 60,
   swimUp: 110,
   waterGravity: 0.3,
+  waterDragX: 2.2,                  // a leap into water glides on, losing this share of its extra speed per second…
+  waterDragY: 6,                    // …and dives a little way before floating back up
+  swimAccel: 300,
+  // wet fur after a swim (or a splash): dries over dryTime; a wet cat is a bit slower and hungrier
+  dryTime: 40,
+  wetSlow: 0.15,                    // up to 15 % slower when soaked
+  shakeAfter: 0.45,                 // standing still this long while soaked: shake it off…
+  shakeTime: 0.8,
+  shakeKeep: 0.3,                   // …keeping this much of the wetness
   // landing
   safeFall: 10,                     // tiles of fall with no damage: cats land on their feet
   fallDamagePerTile: 0.8,           // half-hearts per tile above safeFall
@@ -81,6 +90,7 @@ export const SURVIVAL = {
   maxHunger: 20,                    // half fish-bones (10 icons)
   hungerPerSec: 20 / 480,           // empties in 8 minutes when resting
   activeMul: { run: 2.4, trot: 1.7, climb: 2.2, swim: 2, dig: 1.4 },
+  wetMul: 1.4,                      // hunger goes this much faster while soaked (cold and soggy)
   pounceCost: 0.25,
   swipeCost: 0.04,
   starveEvery: 4,                   // lose half a heart this often when hunger is 0
