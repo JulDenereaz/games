@@ -12,6 +12,10 @@ export const P = {
   leaf0: '#244334', leaf1: '#355f42', leaf2: '#4e8648', leaf3: '#80b55a',
   sand0: '#a3784b', sand1: '#cfa564', sand2: '#e7ca89', sand3: '#f5e2af',
   water0: '#2c4d78', water1: '#3e72a1', water2: '#5ea1c2', water3: '#9fd1da',
+  snow0: '#8fa3bf', snow1: '#c3d1e0', snow2: '#e6edf3', snow3: '#ffffff',
+  pine0: '#1b3631', pine1: '#284d42', pine2: '#3a6852', pine3: '#5b8c63',
+  petalY: '#f3cf55', petalW: '#fbf3dc', petalP: '#d98ab8', petalB: '#8fb3e6',
+  reed0: '#5e3a24', reed1: '#86532f',
   coal: '#1e1a22', coal1: '#3a3440',
   copper1: '#b95a2c', copper2: '#e68a48', copper3: '#f7c08a',
   iron1: '#b8a293', iron2: '#e3d3c1', iron3: '#fff4e4',
@@ -19,6 +23,7 @@ export const P = {
   fur0: '#7a3a1e', fur1: '#bf672a', fur2: '#e6934a', fur3: '#f6bf78',
   cream: '#fbe7c6', pink: '#e79a8f', eye: '#9bcf55',
   mouse1: '#8c7f7a', mouse2: '#b5a9a0', fish1: '#4f8fb0', fish2: '#9fd1da', fishFin: '#e68a48',
+  bird0: '#5a3b2a', bird1: '#8d6243', bird2: '#c69c6d', birdBelly: '#ead7b5', beak: '#e8a23a', robin: '#d0583a',
   red0: '#8e2f2f', red1: '#d24f43', red2: '#f08a6e',
   flame1: '#e8742f', flame2: '#f6b94a', flame3: '#fff0b0',
 

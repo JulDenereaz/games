@@ -119,6 +119,85 @@ function grass(r) {
   return g;
 }
 
+// snow on the ground: a soft white cap over dirt, lumpy where it meets the earth
+function snow(r) {
+  const g = dirt(r);
+  for (let x = 0; x < 16; x++) {
+    const len = 4 + Math.floor(r() * 2) + (x % 6 === 3 ? 1 : 0);
+    for (let y = 0; y < len; y++) g.set(x, y, y === 0 ? P.snow3 : y === len - 1 ? P.snow1 : r() < 0.15 ? P.snow3 : P.snow2);
+    if (r() < 0.5) g.set(x, len, P.snow0);
+  }
+  for (let i = 0; i < 3; i++) g.set(Math.floor(r() * 16), 1 + Math.floor(r() * 2), P.snow1);
+  return g;
+}
+
+// pine needles: two drooping boughs per tile, lit on top, dark underneath, a dusting of snow
+function pine(r) {
+  const g = new Grid(16, 16);
+  for (let layer = 0; layer < 2; layer++) {
+    const y0 = layer * 8;
+    for (let x = 0; x < 16; x++) {
+      // each bough hangs lower at its tips: the top edge curves down toward both sides
+      const edge = Math.abs(x - 7.5) / 7.5;
+      const top = y0 + Math.round(edge * edge * 3) + (r() < 0.2 ? 1 : 0);
+      for (let y = top; y < y0 + 8; y++) {
+        const d = y - top, bottom = y0 + 7 - y;
+        let c = d === 0 ? P.pine3 : d === 1 ? P.pine2 : bottom === 0 ? P.pine0 : P.pine1;
+        if (d > 1 && bottom > 0 && r() < 0.12) c = P.pine2;
+        g.set(x, y, c);
+      }
+      if (r() < 0.35) g.set(x, top, P.snow2);
+    }
+  }
+  return g;
+}
+
+// one blade of grass from the ground up, leaning and bending a little
+function blade(g, x, h, lean, cols, r) {
+  let fx = x;
+  for (let i = 0; i < h; i++) {
+    const y = 15 - i;
+    const t = i / h;
+    g.set(Math.round(fx), y, t > 0.75 ? cols[3] : t > 0.4 ? cols[2] : t > 0.15 ? cols[1] : cols[0]);
+    fx += lean * t * 0.5;
+  }
+}
+
+function tallGrass(r) {
+  const g = new Grid(16, 16), cols = [P.grass0, P.grass1, P.grass2, P.grass3];
+  for (let x = 0; x < 16; x++) {
+    blade(g, x, 8 + Math.floor(r() * 5), (r() - 0.5) * 1.6, cols, r);
+    if (r() < 0.4) blade(g, x + (r() < 0.5 ? 0.4 : -0.4), 5 + Math.floor(r() * 4), (r() - 0.5) * 2, cols, r);
+  }
+  for (let i = 0; i < 3; i++) { const x = 1 + Math.floor(r() * 14); g.set(x, 3 + Math.floor(r() * 3), P.sand2); }   // seed heads
+  return g;
+}
+
+function flowers(r) {
+  const g = new Grid(16, 16), cols = [P.grass0, P.grass1, P.grass2, P.grass3];
+  for (let x = 0; x < 16; x++) blade(g, x, 4 + Math.floor(r() * 4), (r() - 0.5) * 1.4, cols, r);
+  const petals = [P.petalY, P.petalW, P.petalP, P.petalB];
+  for (let i = 0; i < 4; i++) {
+    const x = 1 + Math.floor(r() * 14), h = 7 + Math.floor(r() * 4), c = petals[Math.floor(r() * 4)];
+    for (let y = 15; y > 15 - h; y--) g.set(x, y, P.grass1);
+    const y = 15 - h;
+    g.set(x - 1, y, c); g.set(x + 1, y, c); g.set(x, y - 1, c); g.set(x, y + 1, c); g.set(x, y, P.flame2);
+  }
+  return g;
+}
+
+// reeds: tall stiff stalks, a few with brown cattail heads
+function reeds(r) {
+  const g = new Grid(16, 16), cols = [P.grass0, P.grass1, P.grass1, P.grass2];
+  for (let x = 1; x < 16; x += 2 + Math.floor(r() * 2)) {
+    const h = 11 + Math.floor(r() * 5);
+    blade(g, x, h, (r() - 0.5) * 0.6, cols, r);
+    if (r() < 0.55) { const top = 16 - h; g.rect(x, top + 1, 1, 3, P.reed1); g.set(x, top + 3, P.reed0); g.set(x, top, P.grass2); }
+  }
+  for (let x = 0; x < 16; x++) if (r() < 0.5) blade(g, x, 4 + Math.floor(r() * 4), (r() - 0.5) * 2.4, cols, r);
+  return g;
+}
+
 function crack(g, r, len, c) {
   let x = 2 + Math.floor(r() * 12), y = 2 + Math.floor(r() * 12);
   for (let i = 0; i < len; i++) {
@@ -738,6 +817,16 @@ export function buildArt(coat = COATS.ginger) {
     for (let c = 0; c < 4; c++) if (m & (1 << c)) for (const [dx, dy] of CORNER) g.set(c & 1 ? 15 - dx : dx, c & 2 ? 15 - dy : dy, null);
     add(`leaves#${v}~${m}`, g);
   }
+  variants('pine', pine, 3, 16);
+  for (let v = 0; v < 3; v++) for (let m = 1; m < 16; m++) {
+    const g = sprites.find(([n]) => n === `pine#${v}`)[1].copy();
+    for (let c = 0; c < 4; c++) if (m & (1 << c)) for (const [dx, dy] of CORNER) g.set(c & 1 ? 15 - dx : dx, c & 2 ? 15 - dy : dy, null);
+    add(`pine#${v}~${m}`, g);
+  }
+  variants('snow', snow, 4, 17);
+  variants('tallGrass', tallGrass, 4, 18);
+  variants('flowers', flowers, 4, 19);
+  variants('reeds', reeds, 3, 20);
   variants('planks', planks, 2, 8);
   variants('cobble', cobble, 2, 9);
   variants('coalOre', (r) => ore(r, P.coal, P.coal1, P.stone3), 2, 10);

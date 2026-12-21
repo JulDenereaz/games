@@ -15,11 +15,20 @@ const ink = rgb(P.ink);
 const inkA = (a) => `rgba(${ink[0]},${ink[1]},${ink[2]},${a})`;
 
 // Leaves round their corners where the crown meets open air.
-function leafName(world, tx, ty) {
-  const leafy = (x, y) => { const t = world.get(x, y); return t === B.LEAVES || t === B.LOG || BLOCKS[t].solid; };
+// A plant tile with its upper half pushed sideways by `sway` px (a cat brushing through).
+function plantSprite(v, name, x, y, sway) {
+  const s = atlas.map[name];
+  if (!s) return;
+  if (!sway) { v.drawImage(atlas.canvas, s.x, s.y, s.w, s.h, x, y, s.w, s.h); return; }
+  v.drawImage(atlas.canvas, s.x, s.y, s.w, 9, x + sway, y, s.w, 9);
+  v.drawImage(atlas.canvas, s.x, s.y + 9, s.w, s.h - 9, x, y + 9, s.w, s.h - 9);
+}
+
+function leafName(world, tx, ty, kind = 'leaves') {
+  const leafy = (x, y) => { const t = world.get(x, y); return t === B.LEAVES || t === B.PINE || t === B.LOG || BLOCKS[t].solid; };
   const u = leafy(tx, ty - 1), d = leafy(tx, ty + 1), l = leafy(tx - 1, ty), r = leafy(tx + 1, ty);
   const m = (!u && !l ? 1 : 0) | (!u && !r ? 2 : 0) | (!d && !l ? 4 : 0) | (!d && !r ? 8 : 0);
-  const base = variantName('leaves', tx, ty);
+  const base = variantName(kind, tx, ty);
   return m ? `${base}~${m}` : base;
 }
 
@@ -190,6 +199,11 @@ export class Renderer {
         if (id === B.AIR || id === B.WATER) continue;
         if (id === B.TORCH) { sprite(v, flick ? 'torch1' : 'torch', sx, sy); torches.push([sx + 8, sy + 5]); continue; }
         if (id === B.LEAVES) { sprite(v, leafName(world, tx, ty), sx, sy); continue; }
+        if (id === B.PINE) { sprite(v, leafName(world, tx, ty, 'pine'), sx, sy); continue; }
+        // a pine's trunk is hidden inside its crown (still a trunk to climb)
+        if (id === B.LOG && world.get(tx - 1, ty) === B.PINE && world.get(tx + 1, ty) === B.PINE) {
+          sprite(v, variantName('log', tx, ty), sx, sy); sprite(v, variantName('pine', tx, ty), sx, sy); continue;
+        }
         sprite(v, variantName(bl.sprite, tx, ty), sx, sy);
         if (bl.solid) {
           // a soft dark edge where a block meets open space
@@ -224,6 +238,21 @@ export class Renderer {
       const draw = () => this.wetCat((c, x, y) => sprite(c, cat.sprite(), x, y), Math.round(cat.cx - 12 - cx), Math.round(cat.y + cat.h - 24 + cat.offY - (onBed ? 3 : 0) - cy), cat.wet);
       draw();
       if (cat.water) swimmers.push(draw);
+    }
+
+    // tall grass, flowers and reeds again in front of the cats inside them, so they hide in it;
+    // the blades rustle while a cat moves through
+    const inPlants = [cat, ...(g.others || []).map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h, vx: o.vx ?? 0 }))];
+    for (const c of inPlants) {
+      const ax = Math.floor(c.x / TS), bx = Math.floor((c.x + c.w - 1) / TS);
+      const ay = Math.floor((c.y - 6) / TS), by = Math.floor((c.y + c.h - 1) / TS);
+      for (let ty = ay; ty <= by; ty++) for (let tx = ax; tx <= bx; tx++) {
+        const bl = BLOCKS[world.get(tx, ty)];
+        if (!bl.plant) continue;
+        const name = variantName(bl.sprite, tx, ty);
+        const sway = Math.abs(c.vx) > 6 ? (Math.floor(time * 10) % 2 ? 1 : -1) : 0;
+        plantSprite(v, name, tx * TS - cx, ty * TS - cy, sway);
+      }
     }
 
     // a meal on the ground in front of the cat, getting smaller with each bite

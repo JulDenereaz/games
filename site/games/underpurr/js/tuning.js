@@ -4,7 +4,18 @@ export const TS = 16;               // tile size
 export const CHUNK_W = 32;          // tiles per chunk (horizontally)
 export const WORLD_H = 256;         // tiles, top to bottom
 export const WATER_Y = 97;          // valleys below this row fill with still water
-export const REACH = 3.5 * TS;      // how far the cat's paws reach (from its centre)
+export const REACH = 3.5 * TS;
+
+// Biomes: wide stretches of land picked by two slow noises, cold and wet (0..1), over `scale`
+// tiles. Snowy hills where it is cold; otherwise a marsh where it is wet, a meadow where it is
+// dry and a forest in between. `blend`: how wide the change from one to the next is (in noise).
+export const BIOMES = {
+  scale: 320,
+  snowBelow: 0.26,                  // cold under this: snowy hills
+  marshAbove: 0.72,                 // wet over this: marsh
+  meadowBelow: 0.4,                 // wet under this: meadow
+  blend: 0.05,
+}      // how far the cat's paws reach (from its centre)
 
 export const CAT = {
   w: 14, h: 10,                     // hitbox

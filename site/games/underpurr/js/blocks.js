@@ -5,17 +5,21 @@
 //   platform : can be stood on from above, passed through from below (leaves)
 //   climb    : 'wall' = the cat can cling to its side, 'trunk' = climb it from inside
 //   drop     : item id dropped (default: itself), null = nothing
+//   plant    : a small plant on the ground (tall grass, flowers, reeds): no item, gone when the
+//              ground under it is dug, replaced by anything placed there
+//   cover    : a cat in it is hidden: critters only notice it from close by
 
 export const B = {
   AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, WATER: 5, LOG: 6, LEAVES: 7, PLANKS: 8,
   COBBLE: 9, COAL_ORE: 10, COPPER_ORE: 11, IRON_ORE: 12, POST: 13, KILN: 14, TORCH: 15,
-  BED: 16, BEDROCK: 17,
+  BED: 16, BEDROCK: 17, SNOW: 18, PINE: 19, TALL_GRASS: 20, FLOWERS: 21, REEDS: 22,
 };
 
 // Background wall layer ids (not diggable in the MVP).
 export const W = { NONE: 0, DIRT: 1, STONE: 2 };
 
-const def = (o) => ({ hardness: 0.5, tier: 0, solid: true, platform: false, climb: null, drop: undefined, sprite: null, light: 0, ...o });
+const def = (o) => ({ hardness: 0.5, tier: 0, solid: true, platform: false, climb: null, drop: undefined, sprite: null, light: 0, plant: false, cover: false, ...o });
+const plant = (o) => def({ solid: false, hardness: 0.05, drop: null, plant: true, cover: true, ...o });
 
 export const BLOCKS = [];
 BLOCKS[B.AIR] = def({ name: 'Air', solid: false, hardness: 0, drop: null });
@@ -36,7 +40,14 @@ BLOCKS[B.KILN] = def({ name: 'Kiln', solid: false, hardness: 1.5, tier: 1, sprit
 BLOCKS[B.TORCH] = def({ name: 'Torch', solid: false, hardness: 0.05, sprite: 'torch', light: 1 });
 BLOCKS[B.BED] = def({ name: 'Cat bed', solid: false, hardness: 0.4, sprite: 'bed' });
 BLOCKS[B.BEDROCK] = def({ name: 'Bedrock', hardness: Infinity, tier: 99, sprite: 'bedrock', drop: null });
+BLOCKS[B.SNOW] = def({ name: 'Snow', hardness: 0.55, climb: 'wall', drop: B.DIRT, sprite: 'snow' });
+BLOCKS[B.PINE] = def({ name: 'Pine needles', solid: false, platform: true, hardness: 0.2, drop: B.LEAVES, sprite: 'pine' });
+BLOCKS[B.TALL_GRASS] = plant({ name: 'Tall grass', sprite: 'tallGrass' });
+BLOCKS[B.FLOWERS] = plant({ name: 'Flowers', sprite: 'flowers' });
+BLOCKS[B.REEDS] = plant({ name: 'Reeds', sprite: 'reeds' });
 
 for (let i = 0; i < BLOCKS.length; i++) if (BLOCKS[i] && BLOCKS[i].drop === undefined) BLOCKS[i].drop = i;
 
 export const isSolid = (id) => BLOCKS[id].solid;
+// air, water or a plant: room to place a block, nothing to stand against
+export const isOpen = (id) => id === B.AIR || id === B.WATER || BLOCKS[id].plant;

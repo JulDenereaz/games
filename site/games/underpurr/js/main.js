@@ -3,7 +3,7 @@ import { applyCssVars, COATS } from './palette.js';
 import { buildArt, catPreviewURL } from './art.js';
 import { TS, REACH, AUTOSAVE_EVERY, SURVIVAL, CAT, DAY_LENGTH, INTERACT } from './tuning.js';
 import { isNight } from './daynight.js';
-import { B, BLOCKS } from './blocks.js';
+import { B, BLOCKS, isOpen } from './blocks.js';
 import { item } from './items.js';
 import { World } from './world.js';
 import { findSpawn } from './worldgen.js';
@@ -123,12 +123,15 @@ function invForSave() {
   return inv;
 }
 
+// Bump when the world generator changes: older saves (seed + edits) would no longer fit the land.
+const SAVE_VERSION = 2;
+
 function save() {
   if (!game.world) return;
   // a guest's cat is kept in the host's save; the guest's own world stays as it was
   if (mp.isGuest) return mp.sendGuestSave();
   writeSave({
-    v: 1, seed: game.seed, edits: game.world.serializeEdits(), cat: game.cat.serialize(),
+    v: SAVE_VERSION, seed: game.seed, edits: game.world.serializeEdits(), cat: game.cat.serialize(),
     surv: game.survival.serialize(), inv: invForSave(), spawn: game.spawn,
     hints: game.hints, time: game.time, clock: game.clock, coat: game.coat, name: game.catName, guests: game.guestSaves,
   });
@@ -185,7 +188,7 @@ function breakBlock(tx, ty) {
   if (id === B.BED && game.spawn && game.spawn.tx === tx && game.spawn.ty === ty) { game.spawn = null; ui.toast('Your bed is gone: you will wake up at the world spawn.'); }
   // things standing on it fall too
   const above = world.get(tx, ty - 1);
-  if (NEEDS_FLOOR.has(above)) breakBlock(tx, ty - 1);
+  if (NEEDS_FLOOR.has(above) || BLOCKS[above].plant) breakBlock(tx, ty - 1);
   if (id === B.LOG) hint('log', 'Press E (or Tab) to open your satchel and turn logs into planks.');
 }
 
@@ -195,8 +198,10 @@ function fellTree(tx, ty) {
   let top = ty, logs = 0;
   while (world.get(tx, top) === B.LOG) { world.set(tx, top, B.AIR); logs++; top--; }
   if (!logs) return;
-  for (let y = top - 2; y <= top + 3; y++) for (let x = tx - 2; x <= tx + 2; x++) {
-    if (world.get(x, y) === B.LEAVES) {
+  // the crown around the trunk (a pine's reaches further down)
+  for (let y = top - 2; y <= ty; y++) for (let x = tx - 2; x <= tx + 2; x++) {
+    const id = world.get(x, y);
+    if ((id === B.LEAVES && y <= top + 3) || id === B.PINE) {
       world.set(x, y, B.AIR);
       if (rand() < 0.3) drops.spawn(B.LEAVES, 1, x * TS + 8, y * TS + 8, rand);
     }
@@ -206,10 +211,9 @@ function fellTree(tx, ty) {
 
 function canPlace(id, tx, ty) {
   const { world, cat } = game;
-  const here = world.get(tx, ty);
-  if (here !== B.AIR && here !== B.WATER) return false;
+  if (!isOpen(world.get(tx, ty))) return false;              // (a plant just gets flattened)
   if (!tileInReach(tx, ty)) return false;
-  const filled = (x, y) => { const t = world.get(x, y); return t !== B.AIR && t !== B.WATER; };
+  const filled = (x, y) => !isOpen(world.get(x, y));
   if (NEEDS_FLOOR.has(id)) { if (!BLOCKS[world.get(tx, ty + 1)].solid) return false; }
   else if (!filled(tx - 1, ty) && !filled(tx + 1, ty) && !filled(tx, ty - 1) && !filled(tx, ty + 1) && !world.wall(tx, ty)) return false;
   if (BLOCKS[id].solid) {
@@ -876,7 +880,7 @@ function debugText() {
 // Start: show the title over a world (the saved one, or a fresh one behind the title)
 
 loadSave().then((s) => {
-  if (s && s.v === 1) { loadWorld(s); game.hasSave = true; $('btn-continue').hidden = false; showTitleCat(); }
-  else newWorld();
+  if (s && s.v === SAVE_VERSION) { loadWorld(s); game.hasSave = true; $('btn-continue').hidden = false; showTitleCat(); }
+  else { if (s) clearSave(); newWorld(); }          // a save from an older world generator: start afresh
   requestAnimationFrame(frame);
 });

@@ -99,7 +99,7 @@ export class Critters {
     for (let k = 0; k < 40; k++) {
       const ty = ty0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2);
       const here = world.get(tx, ty), below = world.get(tx, ty + 1);
-      if (mice < maxMice && here === B.AIR && BLOCKS[below].solid && (world.wall(tx, ty) || below === B.GRASS)) {
+      if (mice < maxMice && (here === B.AIR || BLOCKS[here].plant) && BLOCKS[below].solid && (world.wall(tx, ty) || below === B.GRASS || below === B.SNOW)) {
         this.list.push(this.make('mouse', tx * TS + 2, (ty + 1) * TS - 6, 10, 6, rand));
         return;
       }
