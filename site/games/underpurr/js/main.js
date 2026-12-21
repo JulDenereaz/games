@@ -45,7 +45,7 @@ window.underpurrRenderer = renderer;
 game.inv.onChange = () => ui.renderPanel();
 const mp = new Multiplayer(game, {
   toast: (text, ms) => ui.toast(text, ms),
-  enterGuest, applySets, toggleDayNight,
+  enterGuest, applySets, toggleDayNight, booped,
   caught: (kind, pounce) => {
     caught({ kind, x: game.cat.cx, y: game.cat.cy });
     if (pounce && kind === 'mouse' && !game.cat.water) game.cat.startRoll();
@@ -325,6 +325,8 @@ function update(dt) {
       game.inv.add(game.eating.id, 1);
       ui.toast('Saved it for later.', 1000);
       game.eating = null;
+    } else if (e.type === 'nuzzled') {
+      if (survival.hp < SURVIVAL.maxHp) { survival.hp++; ui.toast('A good nuzzle: +½ heart', 1300); }
     } else if (e.type === 'wake') {
       ui.toast('*stretch*', 900);
     } else if (e.type === 'pounce') survival.hunger = Math.max(0, survival.hunger - SURVIVAL.pounceCost * (0.5 + e.k));
@@ -376,14 +378,47 @@ function nearbyThing() {
   return best;
 }
 
+// A friend's cat close enough to nuzzle (multiplayer).
+function nearbyFriend() {
+  const { cat } = game;
+  if (!mp.active || cat.state !== 'move' || !cat.onGround || cat.water) return null;
+  let best = null, bd = Infinity;
+  for (const r of mp.remotes.values()) {
+    if (!r.seen || r.water || Math.abs(r.cy - cat.cy) > 10) continue;
+    const d = Math.abs(r.cx - cat.cx);
+    if (d <= INTERACT.nuzzleReach && d < bd) { bd = d; best = r; }
+  }
+  return best;
+}
+
+// Nuzzle a friend: walk up to them, rub heads, hearts. They nuzzle back if they are free.
+function startNuzzle(friend) {
+  const { cat } = game;
+  const side = friend.cx >= cat.cx ? 1 : -1;
+  cat.startBusy('nuzzle', friend.cx - side * INTERACT.nuzzleGap, side, INTERACT.nuzzleTime);
+  mp.boop(friend.id);
+  ui.toast(`You nuzzle ${friend.name}. Purrr…`, 1600);
+}
+
+function booped(fromId) {
+  const { cat } = game;
+  const r = mp.remotes.get(fromId);
+  if (!r) return;
+  ui.toast(`${r.name} nuzzles you! Purrr…`, 1600);
+  if (cat.state !== 'move' || !cat.onGround || cat.water || game.paused) return;
+  cat.startBusy('nuzzle', cat.cx, r.cx >= cat.cx ? 1 : -1, INTERACT.nuzzleTime);
+}
+
 function interact() {
   const { cat } = game;
-  if (cat.state === 'sleep' || cat.state === 'scratch') {          // Q again: stop
+  if (cat.state === 'sleep' || cat.state === 'scratch' || cat.state === 'nuzzle') {          // Q again: stop
     if (cat.state === 'sleep') ui.toast('*stretch*', 900);
     cat.state = 'move'; game.sleptAtNight = false;
     return;
   }
   if (cat.state !== 'move' || !cat.onGround) return;
+  const friend = nearbyFriend();
+  if (friend) return startNuzzle(friend);
   const t = nearbyThing();
   if (!t) { ui.toast('Nothing to play with here. (Q works next to a scratching post or a bed.)', 1600); return; }
   const mid = t.tx * TS + TS / 2;
@@ -402,12 +437,14 @@ function interact() {
 // "Q · Scratch" floating above a post or bed you can use.
 function updatePrompt() {
   const el = $('prompt');
-  const t = game.cat.state === 'move' ? nearbyThing() : null;
-  if (!t) { el.classList.remove('show'); return; }
-  el.textContent = `Q · ${INTERACTIVE[t.id]}`;
+  const friend = nearbyFriend();
+  const t = !friend && game.cat.state === 'move' ? nearbyThing() : null;
+  if (!t && !friend) { el.classList.remove('show'); return; }
   const k = renderer.scale / renderer.dpr;
-  el.style.left = (t.tx * TS + TS / 2 - renderer.cam.x) * k + 'px';
-  el.style.top = (t.ty * TS - renderer.cam.y) * k - 6 + 'px';
+  el.textContent = friend ? 'Q · Nuzzle' : `Q · ${INTERACTIVE[t.id]}`;
+  const x = friend ? friend.cx : t.tx * TS + TS / 2, y = friend ? friend.y - 24 : t.ty * TS;
+  el.style.left = (x - renderer.cam.x) * k + 'px';
+  el.style.top = (y - renderer.cam.y) * k - 6 + 'px';
   el.classList.add('show');
 }
 
@@ -472,7 +509,7 @@ const CONTROLS = `<table>
 <tr><td>Right mouse</td><td>Place the selected block, or eat the selected food.</td></tr>
 <tr><td>1-9, wheel</td><td>Choose a hotbar slot.</td></tr>
 <tr><td>E / Tab</td><td>Satchel and crafting.</td></tr>
-<tr><td>Q</td><td>Interact: scratch a scratching post (sharper claws dig faster for a minute), sleep in your bed (heals, and nights pass quickly). Any movement key stops.</td></tr>
+<tr><td>Q</td><td>Interact: scratch a scratching post (sharper claws dig faster for a minute), sleep in your bed (heals, and nights pass quickly), nuzzle a friend's cat (multiplayer). Any movement key stops.</td></tr>
 <tr><td>F · G</td><td>Eat (the cat sits down to a short meal; moving stops it and keeps the food) · drop one of the selected item.</td></tr>
 <tr><td>N</td><td>Skip to night / back to day (for testing).</td></tr>
 <tr><td>Esc · F3</td><td>Pause · debug view.</td></tr>

@@ -5,8 +5,8 @@
 // (so controls stay instant) and sends where it is ~20 times a second; the others draw it a little
 // in the past, smoothly. Guests talk only to the host; the relay passes the messages along.
 //
-//   guest → host   hello · cat · sets · drop · swipe · daynight · guest-save
-//   host → guests  welcome · players · cats · sets · world · give · caught
+//   guest → host   hello · cat · sets · drop · swipe · daynight · guest-save · boop
+//   host → guests  welcome · players · cats · sets · world · give · caught · boop
 import { NET, CAT as T } from './tuning.js';
 import { Net, playerId } from './net.js';
 
@@ -91,7 +91,7 @@ export class NetDrops {
 }
 
 export class Multiplayer {
-  // hooks (from main.js): toast, enterGuest(welcome), applySets(list), caught(kind, pounce),
+  // hooks (from main.js): toast, enterGuest(welcome), applySets(list), caught(kind, pounce), booped(fromId),
   // toggleDayNight(), record() → this player's cat for saving, closed(reason, wasGuest), changed()
   constructor(game, hooks) {
     this.g = game;
@@ -217,6 +217,13 @@ export class Multiplayer {
     });
     n.on('caught', (m) => this.h.caught(m.kind, !!m.pounce));
 
+    // ---- both: a friend's cat nuzzles mine (the host passes guest-to-guest nuzzles along)
+    n.on('boop', (m) => {
+      if (!this.isHost) return this.h.booped(m.by);
+      if (m.target === 0) this.h.booped(m.from);
+      else if (this.players.has(m.target)) n.send({ t: 'boop', by: m.from }, m.target);
+    });
+
     // ---- both: block changes made by someone else
     n.on('sets', (m) => {
       this.h.applySets(m.l);
@@ -288,6 +295,10 @@ export class Multiplayer {
   give(cat, id, n) { this.net.send({ t: 'give', id, n }, cat.id); return 0; }
   remoteCaught(cat, m) { this.net.send({ t: 'caught', kind: m.kind, pounce: true }, cat.id); }
   allOthersAsleep() { return [...this.remotes.values()].every((r) => r.state === 'sleep'); }
+  boop(target) {
+    if (this.isHost) this.net.send({ t: 'boop', by: 0 }, target);
+    else this.net.send({ t: 'boop', target });
+  }
   requestDayNight() { this.net.send({ t: 'daynight' }); }
   views(now) { return [...this.remotes.values()].filter((r) => r.seen).map((r) => r.view(now)); }
 }

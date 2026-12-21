@@ -96,7 +96,7 @@ A 2D pixel-art survival sandbox where you play a cat.
   The host's browser runs the world: block changes, time of day, mice and fish, and items on the ground; each player
   moves their own cat and keeps their own satchel, hunger and hearts. Nights fly by only when every cat sleeps.
   The host's save remembers each friend's cat (satchel, position, bed) for next time; a guest's own world is never
-  touched. In multiplayer the world doesn't pause behind the menu. The game ends when the host closes it.
+  touched. `Q` next to a friend's cat nuzzles it (hearts, and +½ heart each). In multiplayer the world doesn't pause behind the menu. The game ends when the host closes it.
   No anti-cheat: it's for friends. Code: `js/net.js` (connection), `js/multiplayer.js` (sync), `server/relay.js`
 - The whole look comes from one palette in `js/palette.js`; all sprites are drawn by `js/art.js` at start-up.
   Movement and survival numbers are all in `js/tuning.js`; `F3` shows a debug view

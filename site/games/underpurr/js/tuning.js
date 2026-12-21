@@ -116,7 +116,10 @@ export const INTERACT = {
   eatTime: 1.3,                     // a meal: head down, chomp chomp (seconds)                 // seconds of scratching the post
   sharpTime: 60,                    // sharpened claws last this long…
   sharpBonus: 1.3,                  // …and dig this much faster
-  sleepClock: 12,                   // at night, time runs this many times faster while asleep
+  sleepClock: 12,
+  nuzzleTime: 1.8,                  // Q next to a friend's cat: a nuzzle (seconds)
+  nuzzleReach: 2.2 * TS,            // how close the friend must be
+  nuzzleGap: 13,                    // the two cats' centres while nuzzling (px)                   // at night, time runs this many times faster while asleep
 };
 
 // One full day (sunrise → day → dusk → night → dawn), in seconds. Short for now.

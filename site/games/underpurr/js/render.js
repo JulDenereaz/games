@@ -23,6 +23,17 @@ function leafName(world, tx, ty) {
   return m ? `${base}~${m}` : base;
 }
 
+// A 5×4 pixel heart (7×6 with its outline), for nuzzles.
+const HEART = ['.##.##.', '#pr#rr#', '#rrrrr#', '.#rrr#.', '..#r#..', '...#...'];
+function tinyHeart(v, x, y, big) {
+  for (let j = 0; j < HEART.length; j++) for (let i = 0; i < 7; i++) {
+    const c = HEART[j][i];
+    if (c === '.') continue;
+    v.fillStyle = c === '#' ? P.ink : c === 'p' ? P.pink : big ? P.red1 : P.red2;
+    v.fillRect(x - 3 + i, y - 3 + j, 1, 1);
+  }
+}
+
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -185,6 +196,20 @@ export class Renderer {
         v.fillRect(fx + 4 - cat.face * 3, fy + 2, 1, 1);
         v.fillRect(fx + 4 + cat.face, fy, 1, 1);
       }
+    }
+
+    // little hearts floating up from cats nuzzling
+    const nuzzlers = [];
+    if (cat.state === 'nuzzle') nuzzlers.push([cat.cx, cat.y, cat.face]);
+    for (const o of g.others || []) if (o.state === 'nuzzle') nuzzlers.push([o.x + o.w / 2, o.y, o.face]);
+    for (const [hx, hy, face] of nuzzlers) {
+      for (let i = 0; i < 3; i++) {
+        const p = (time * 0.7 + i / 3) % 1;
+        const x = Math.round(hx + face * 6 + Math.sin(p * 7 + i * 2) * 3 - cx), y = Math.round(hy - 6 - p * 20 - cy);
+        v.globalAlpha = p < 0.7 ? 1 : (1 - p) / 0.3;
+        tinyHeart(v, x, y, p > 0.35);
+      }
+      v.globalAlpha = 1;
     }
 
     // Zzz drifting up from a sleeping cat

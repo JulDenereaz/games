@@ -51,7 +51,7 @@ export class Cat {
     this.jumpBuf = jumpPress ? T.jumpBuffer : Math.max(0, this.jumpBuf - dt);
     this.water = inWater(world, this.cx, this.cy);
 
-    if (this.state === 'scratch' || this.state === 'sleep' || this.state === 'eat') this.stepBusy(dt, inp, world, dir);
+    if (this.state === 'scratch' || this.state === 'sleep' || this.state === 'eat' || this.state === 'nuzzle') this.stepBusy(dt, inp, world, dir);
     else if (this.state === 'charge') this.stepCharge(dt, inp, world, aim);
     else if (this.state === 'cling') this.stepCling(dt, inp, world, dir);
     else if (this.state === 'trunk') this.stepTrunk(dt, inp, world, dir);
@@ -403,6 +403,7 @@ export class Cat {
       a = ht < c ? 'crouch0' : ht < c + air * 0.6 ? 'leap' : ht < c + air * 0.85 ? 'fall' : 'land';
     } else if (this.state === 'scratch') a = 'scratch' + (Math.floor(t * 9) % 2);
     else if (this.state === 'eat') a = 'eat' + (Math.floor(t * 6) % 2);
+    else if (this.state === 'nuzzle') a = 'nuzzle' + (Math.floor(t * 3.5) % 2);
     else if (this.state === 'sleep') a = 'sleep' + (Math.floor(t * 0.8) % 2);
     else if (this.rollT > 0) {
       a = 'roll' + (Math.floor((1 - this.rollT / T.rollTime) * 6) % 4);
@@ -449,8 +450,8 @@ export class Cat {
     this.onGround = grounded(world, this);
     this.peakY = this.y;
     const stop = dir || inp.pressed('left') || inp.pressed('right') || inp.pressed('up');
-    if (this.state === 'scratch' || this.state === 'eat') {
-      const done = this.state === 'scratch' ? 'scratched' : 'ate';
+    if (this.state === 'scratch' || this.state === 'eat' || this.state === 'nuzzle') {
+      const done = { scratch: 'scratched', eat: 'ate', nuzzle: 'nuzzled' }[this.state];
       this.busyT -= dt;
       if (this.busyT <= 0) { this.state = 'move'; this.events.push({ type: done }); }
       else if (stop) { this.state = 'move'; if (done === 'ate') this.events.push({ type: 'eatStop' }); }

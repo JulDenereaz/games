@@ -526,6 +526,15 @@ function definePoses() {
       eye: 'closed',
     };
   }
+  // nuzzling a friend: head stretched forward and up, eyes shut, tail high, rubbing up and down
+  for (let i = 0; i < 2; i++) {
+    CAT_POSES['nuzzle' + i] = {
+      body: { cx: 11.5, cy: 18 - i * 0.5, rx: 6.6, ry: 2.9 }, head: { cx: 19.5, cy: 13.5 + i, r: 3.1 },
+      legs: [{ a: [8, 19], b: [7, 23], far: true }, { a: [15, 19], b: [16, 23], far: true }, { a: [10, 19], b: [9, 23] }, { a: [17, 19], b: [18, 23] }],
+      tail: [[5.5, 17], [4, 14.5], [4 + i, 11.5], [5.5 + i, 9.5]],
+      eye: 'closed',
+    };
+  }
   CAT_POSES.leap = {
     body: { cx: 12, cy: 13.5, rx: 8, ry: 2.6 }, head: { cx: 20, cy: 11.5, r: 3 },
     legs: [{ a: [8, 14], b: [2, 16], far: true }, { a: [16, 14], b: [22, 12.5], far: true }, { a: [9, 15], b: [3, 18] }, { a: [17, 15], b: [22.5, 15] }],
