@@ -210,14 +210,21 @@ export class Renderer {
     for (const m of critters.list) sprite(v, critters.sprite(m), Math.round(m.x + m.w / 2 - 6 - cx), Math.round(m.y + m.h - 8 - cy) + (m.kind === 'mouse' ? 1 : 0));
 
     // friends' cats (multiplayer), then this player's cat (sprite bottom-centre on the hitbox bottom-centre)
+    const swimmers = [];                 // cats in the water, drawn again faintly through it
     for (const o of g.others || []) {
       const bed = o.state === 'sleep' && world.get(Math.floor((o.x + o.w / 2) / TS), Math.floor((o.y + o.h / 2) / TS)) === B.BED;
-      this.wetCat((c, x, y) => catSprite(c, o.coat, `cat_${o.anim}${o.face > 0 ? 'R' : 'L'}`, x, y),
+      const draw = () => this.wetCat((c, x, y) => catSprite(c, o.coat, `cat_${o.anim}${o.face > 0 ? 'R' : 'L'}`, x, y),
         Math.round(o.x + o.w / 2 - 12 - cx), Math.round(o.y + o.h - 24 + o.oy - (bed ? 3 : 0) - cy), o.wet || 0);
+      draw();
+      if (o.water) swimmers.push(draw);
     }
     const blink = g.hurtT > 0 && Math.floor(time * 20) % 2;
     const onBed = cat.state === 'sleep' && world.get(Math.floor(cat.cx / TS), Math.floor(cat.cy / TS)) === B.BED;
-    if (!blink) this.wetCat((c, x, y) => sprite(c, cat.sprite(), x, y), Math.round(cat.cx - 12 - cx), Math.round(cat.y + cat.h - 24 + cat.offY - (onBed ? 3 : 0) - cy), cat.wet);
+    if (!blink) {
+      const draw = () => this.wetCat((c, x, y) => sprite(c, cat.sprite(), x, y), Math.round(cat.cx - 12 - cx), Math.round(cat.y + cat.h - 24 + cat.offY - (onBed ? 3 : 0) - cy), cat.wet);
+      draw();
+      if (cat.water) swimmers.push(draw);
+    }
 
     // a meal on the ground in front of the cat, getting smaller with each bite
     if (cat.state === 'eat' && g.eating) {
@@ -291,6 +298,11 @@ export class Renderer {
       sprite(v, variantName(top ? 'waterTop' : 'water', tx + Math.floor(time * 1.5), ty), tx * TS - cx, ty * TS - cy);
       v.globalAlpha = 1;
     }
+
+    // the paddling paws seen through the water (above the surface it just lands on the cat itself)
+    v.globalAlpha = 0.35;
+    for (const draw of swimmers) draw();
+    v.globalAlpha = 1;
 
     // splashes and drips (over the water, under the night)
     if (g.particles) g.particles.draw(v, cx, cy);

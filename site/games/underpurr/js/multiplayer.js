@@ -46,7 +46,7 @@ export class RemoteCat {
     const far = Math.abs(c.x - a.x) > 64 || Math.abs(c.y - a.y) > 64;      // respawned: don't slide there
     const s = k >= 1 || far ? c : a;
     return { id: this.id, name: this.name, coat: this.coat, x: far ? c.x : a.x + (c.x - a.x) * k, y: far ? c.y : a.y + (c.y - a.y) * k,
-      w: this.w, h: this.h, face: s.face, anim: s.anim, state: s.state, oy: s.oy, wet: this.wet };
+      w: this.w, h: this.h, face: s.face, anim: s.anim, state: s.state, oy: s.oy, wet: this.wet, water: this.water };
   }
 }
 
