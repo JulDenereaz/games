@@ -557,6 +557,32 @@ function definePoses() {
       eye: 'closed',
     };
   }
+  // swimming (the surface is at about y = 16 in the cell): body flat along the surface, chin up,
+  // the front paws paddling in small circles under the chest, the hind legs kicking out behind,
+  // the tail afloat
+  for (let i = 0; i < 4; i++) {
+    const ph = (i / 4) * Math.PI * 2, s = Math.sin(ph), c = Math.cos(ph);
+    CAT_POSES['swim' + i] = {
+      body: { cx: 11, cy: 15.5, rx: 7, ry: 2.5 }, head: { cx: 18.5, cy: 11.5 + (i % 2) * 0.4, r: 3.1 },
+      legs: [
+        { a: [7, 16.5], b: [3.5 + c, 18.5 + 0.7 * s], far: true }, { a: [15.5, 17], b: [17 - 1.8 * c, 19.5 - s], far: true },
+        { a: [9, 17], b: [5 - c, 19 - 0.7 * s] }, { a: [17, 17], b: [18.5 + 1.8 * c, 19.5 + s] },
+      ],
+      tail: [[4.5, 15], [2.5, 14.5], [1, 14 + (i % 2) * 0.5], [-0.5, 14.5 - (i % 2) * 0.5]],
+    };
+  }
+  // treading water: chin up, the paws slowly circling under the body, the tail drifting
+  for (let i = 0; i < 4; i++) {
+    const ph = (i / 4) * Math.PI * 2, s = Math.sin(ph), c = Math.cos(ph);
+    CAT_POSES['tread' + i] = {
+      body: { cx: 11.5, cy: 15.8, rx: 6.3, ry: 2.8 }, head: { cx: 18, cy: 11.2 + (i % 2) * 0.4, r: 3.1 },
+      legs: [
+        { a: [8, 17.5], b: [6.5 - c, 20 + 0.6 * s], far: true }, { a: [15, 17.5], b: [16 - 1.2 * c, 20.5 - 0.8 * s], far: true },
+        { a: [10, 18], b: [8.5 + c, 20.5 - 0.6 * s] }, { a: [16.5, 17.5], b: [17.5 + 1.2 * c, 20.5 + 0.8 * s] },
+      ],
+      tail: [[5.5, 15.5], [3.5, 15], [2, 14.5 + (i >> 1) * 0.5], [0.5, 15 - (i >> 1)]],
+    };
+  }
   CAT_POSES.leap = {
     body: { cx: 12, cy: 13.5, rx: 8, ry: 2.6 }, head: { cx: 20, cy: 11.5, r: 3 },
     legs: [{ a: [8, 14], b: [2, 16], far: true }, { a: [16, 14], b: [22, 12.5], far: true }, { a: [9, 15], b: [3, 18] }, { a: [17, 15], b: [22.5, 15] }],

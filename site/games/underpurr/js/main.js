@@ -398,7 +398,7 @@ function catFx(dt) {
     }
     if (c.state === 'shake') fx.spray(c.cx, c.cy);
     else if (!c.water && c.wet > 0.05 && rand() < c.wet * dt * 7) fx.drip(c.cx, c.y + c.h);
-    if (c.water && Math.abs(c.vx) > 20 && rand() < dt * 5) fx.ripple(c.cx, waterTop(c.cx, c.cy));
+    if (c.water && rand() < dt * (Math.abs(c.vx) > 20 ? 5 : 1.2)) fx.ripple(c.cx, waterTop(c.cx, c.cy));   // treading water: slow rings
   }
   fx.update(dt, game.world);
 }

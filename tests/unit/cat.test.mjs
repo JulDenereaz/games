@@ -91,6 +91,17 @@ test('floating still in water: the cat settles, no bobbing up and down', () => {
   assert.ok(!cat.water || cat.cy - FLOOR * TS < 8, `with the head above the surface (${(cat.cy - FLOOR * TS).toFixed(1)})`);
 });
 
+test('in water the cat paddles or treads water, never walks or sits', () => {
+  const w = arena({ build: pond });
+  for (let x = -10; x <= 40; x++) w.set(x, FLOOR + 3, B.DIRT);
+  const cat = new Cat(12 * TS, (FLOOR + 1) * TS);
+  const still = new Set(), moving = new Set();
+  run(cat, w, keys(), 8, (c, i) => { if (i > 60) still.add(c.anim.replace(/\d+$/, '')); });
+  run(cat, w, keys('right'), 1, (c, i) => { if (i > 10) moving.add(c.anim.replace(/\d+$/, '')); });
+  assert.deepEqual([...still], ['tread'], `still: ${[...still]}`);
+  assert.deepEqual([...moving], ['swim'], `moving: ${[...moving]}`);
+});
+
 test('a soaked cat standing still shakes the water off', () => {
   const w = arena();
   const cat = new Cat(0, 0); standAt(cat, 3);

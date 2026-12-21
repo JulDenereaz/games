@@ -89,7 +89,8 @@ A 2D pixel-art survival sandbox where you play a cat.
 - Cat movement: walk → trot, run with `Shift`, a pounce onto the block under the cursor (hold `Space` to wind up, a tap
   is a small hop; a dotted path shows the leap and turns red until there is enough power), a little automatic
   hop onto 1-block ledges, `W` climbs: dirt/plank walls (limited stamina, pull-up at the top) and tree trunks;
-  wall jumps, paddling in water (no jumping out: swim to the shore); a leap into water glides on and dives a little
+  wall jumps, paddling in water with its head and back above the surface, or treading water when still (no jumping out:
+  swim to the shore); a leap into water glides a short way and dives a little
   before floating up, with splashes and ripples (`js/particles.js`). Wet fur looks soaked, drips, and makes the cat slower
   and hungrier until it dries (a drop icon by the hearts); standing still the cat shakes it off, a torch dries it fast
 - Left click is a paw swipe that catches mice and fish up close; held on a block it digs.

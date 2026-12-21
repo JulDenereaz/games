@@ -453,8 +453,13 @@ export class Cat {
     else if (this.landT > 0 || this.skidT > 0) a = 'land';
     else if (this.swipeT > 0) a = this.swipeT > T.swipeShow / 2 ? 'paw' : 'paw2';
     else if (this.digging) a = Math.floor(t * 7) % 2 ? 'paw' : 'paw2';
+    else if (this.water) {
+      // paddling along, or treading water to stay afloat (never sitting down in it)
+      const moving = Math.abs(this.vx) > 6 || dir;
+      a = moving ? 'swim' + (Math.floor(t * (4 + Math.abs(this.vx) / 25)) % 4) : 'tread' + (Math.floor(t * 2.5) % 4);
+    }
     else if (Math.abs(this.vx) > 100) a = 'trot' + (Math.floor(t * (8 + Math.abs(this.vx) / 25)) % 6);
-    else if (Math.abs(this.vx) > 6 || (this.water && dir)) a = 'walk' + (Math.floor(t * (5 + Math.abs(this.vx) / 14)) % 4);
+    else if (Math.abs(this.vx) > 6) a = 'walk' + (Math.floor(t * (5 + Math.abs(this.vx) / 14)) % 4);
     else {
       this.idleT += dt;
       if (this.idleT > 5) a = Math.floor(this.idleT * 0.5) % 6 === 5 ? 'sit2' : 'sit';
