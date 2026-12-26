@@ -138,7 +138,7 @@ button:active { transform: translateY(1px); }
 @media (max-width: 860px) and (orientation: landscape), (max-height: 420px) {
   .panel-box { --slot: min(38px, calc((96vw - 300px) / 9), calc((100dvh - 130px) / 4)); }
   .panel-box .craft { width: auto; flex: 1 1 220px; min-width: 200px; }
-  .inv { overflow-y: auto; }
+  .inv { flex: none; overflow-y: auto; }      /* the crafting list gives way, not the slots */
   #wearing { max-width: calc(var(--slot) * 9 + 24px); }
 }
 @media (max-height: 480px) {
