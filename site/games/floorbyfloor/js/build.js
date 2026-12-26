@@ -51,17 +51,15 @@ export class Site {
     return job.done > 0 ? Math.round(job.cost * (1 - this.progress(job)) * BUILD.refund) : job.cost;
   }
 
-  // Hand out the jobs from the top of the queue; builders already on a chosen job stay on it.
+  // Hand out the jobs from the top of the queue: one builder each, then whoever is left helps out,
+  // again from the top. Builders already on a chosen job stay on it.
   assign() {
     this.dirty = false;
+    const ready = this.jobs.map((j) => ({ id: j.id, e: this.tower.find(j.id) })).filter(({ e }) => !this.tower.waitsFor(e));
     const slots = new Map();
     let left = this.builders.length;
-    for (const j of this.jobs) {
-      if (!left) break;
-      const e = this.tower.find(j.id);
-      if (this.tower.waitsFor(e)) continue;
-      const n = Math.min(left, e.type ? BUILD.itemCrew : FLOOR.crew);
-      slots.set(j.id, n); left -= n;
+    for (let n = 1; n <= FLOOR.crew; n++) for (const { id, e } of ready) {
+      if (left && n <= (e.type ? BUILD.itemCrew : FLOOR.crew)) { slots.set(id, n); left--; }
     }
     const free = [];
     for (const b of this.builders) {

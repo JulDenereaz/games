@@ -44,6 +44,25 @@ test('builders follow the order of the queue', () => {
   assert.ok(b.built && !a.built);
 });
 
+test('each builder takes the next job that is ready, and spare builders help from the top', () => {
+  const s = new Sim({ cash: 1e6 });
+  s.hire();
+  const crew = (e) => s.state.builders.filter((b) => b.job === e.id).length;
+  const f = s.place(floor(1)), waiting = s.place(item('officeS', 1, 12));
+  s.step(1 / 30);
+  assert.deepEqual([crew(f), crew(waiting)], [3, 0]);          // nothing else to do: all on the floor
+  const dig = s.place(floor(-1));
+  s.step(1 / 30);
+  assert.deepEqual([crew(f), crew(dig)], [2, 1]);
+  const cafe = s.place(item('cafe', 0, 23));
+  s.step(1 / 30);
+  assert.deepEqual([crew(f), crew(dig), crew(cafe)], [1, 1, 1]);
+  s.site.move(cafe.id, 0); s.site.move(dig.id, 0);
+  until(s, () => cafe.built);
+  s.step(1 / 30);
+  assert.deepEqual([crew(dig), crew(f)], [2, 1]);              // the free one helps with the first job
+});
+
 test('more builders are faster, but share the work less well', () => {
   const time = (hires) => {
     const s = new Sim({ cash: 1e6 });
