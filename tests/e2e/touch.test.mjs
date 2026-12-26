@@ -165,3 +165,14 @@ test('everything fits on phones, upright and sideways', async () => {
     await p.context().close();
   }
 });
+
+test('from the game list a phone gets the game on the whole screen, with a way back', async () => {
+  const p = await phone(browser, new URL('../../index.html#/underpurr', server.url).href, undefined, false);
+  const frame = p.frameLocator('#frame iframe');
+  await frame.locator('#btn-exit').waitFor();
+  const { width, height } = p.viewportSize();
+  assert.deepEqual(await p.locator('#frame').boundingBox(), { x: 0, y: 0, width, height });
+  await frame.locator('#btn-exit').tap();
+  await p.locator('#games .game').first().waitFor({ state: 'visible' });
+  assert.deepEqual(p.errors, []);
+});

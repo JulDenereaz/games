@@ -57,7 +57,8 @@ GitHub release and publishes the `vX.Y.Z` image. Details in [CLAUDE.md](CLAUDE.m
 ## Adding a game
 
 1. Create `site/games/<name>/` with an `index.html` (plain static files, no build step).
-2. Add an entry to `site/games.json` (`aspect` = width/height of the frame it is shown in on the homepage).
+2. Add an entry to `site/games.json` (`aspect` = width/height of the frame it is shown in on the homepage;
+   `"fillPhone": true` gives it the whole screen on phones, so it then needs its own "exit" action).
    If the game has an "exit" action, have it call
    `window.parent.postMessage({ type: 'games:exit' }, location.origin)` when embedded.
 3. Commit it as `[feat] <name>: add <Name>` and push to `main`. CI tests it and publishes the image to
