@@ -68,6 +68,9 @@ Examples:
 [ci] run the browser tests on pull requests
 ```
 
+Pull requests can be merged any way. When one is squashed, the check and the release script read the
+commit messages GitHub puts in the body, unless the title itself follows the format.
+
 End commits made by Claude with the `Co-Authored-By:` line it is given.
 
 ## Releases

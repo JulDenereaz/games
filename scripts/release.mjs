@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parse, TYPES } from './commits.mjs';
+import { parse, unsquash, TYPES } from './commits.mjs';
 
 const BUMPS = ['patch', 'minor', 'major'];
 export const FIRST = '1.0.0';
@@ -35,7 +35,7 @@ export function nextVersion(current, bump) {
 
 // commits: [{ sha, message }] (newest first, as git log gives them)
 export function plan(current, commits, date = new Date().toISOString().slice(0, 10)) {
-  const parsed = commits.map((c) => ({ ...parse(c.message), sha: c.sha })).filter((c) => c.type && c.type !== 'release');
+  const parsed = commits.flatMap((c) => unsquash(c.message).map((m) => ({ ...parse(m), sha: c.sha }))).filter((c) => c.type && c.type !== 'release');
   const bump = bumpFor(parsed);
   const next = nextVersion(current, bump);
   if (!next) return { current, next: null, bump: null, notes: '' };

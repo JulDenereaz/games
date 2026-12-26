@@ -31,6 +31,17 @@ export function parse(message) {
   return { type: m[1], breaking: !!m[2] || /^BREAKING CHANGE:/m.test(body), scope: m[3] || null, subject: m[4], header };
 }
 
+// "Squash and merge" on GitHub makes one commit titled after the pull request, with the messages of
+// its commits in the body, each after "* ". Gives those messages back (newest first, like git log),
+// unless the title follows the convention itself: then it speaks for the whole pull request.
+export function unsquash(message) {
+  const text = message.trim();
+  if (HEADER.test(text.split('\n')[0])) return [text];
+  const [, ...parts] = text.split(/^\* (?=\[[a-z]+!?\] )/m);
+  if (!parts.length) return [text];
+  return parts.map((p) => p.split(/^-{5,}$/m)[0].trim()).reverse();       // (co-authors follow a line of dashes)
+}
+
 // Problems with a message ([] when it is fine). Merge commits and git's fixup!/squash! are let through.
 export function check(message) {
   const text = message.split('\n').filter((l) => !l.startsWith('#')).join('\n').trim();
