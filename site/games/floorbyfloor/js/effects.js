@@ -37,6 +37,8 @@ export class Effects {
       for (let i = 0; i < 10; i++) this.part((s.x + Math.random() * s.w) * CELL, floorY(s.level) - rand(4, 30), rand(-8, 8), rand(-24, -8), rand(0.5, 1), P.lamp, { g: 0, glow: true });
     } else if (e.type === 'demolished') {
       for (let i = 0; i < s.w * 5; i++) this.dust((s.x + Math.random() * s.w) * CELL, floorY(s.level) - rand(0, 26), 2);
+    } else if (e.type === 'car') {
+      this.text((e.x + 0.5) * CELL, floorY(e.level) - 26, `-$${e.cost.toLocaleString('en-US')}`, P.red2);
     } else if (e.type === 'placed') {
       const mid = s.type ? s.x + s.w / 2 : (s.x0 + s.x1) / 2;
       if (e.cost) this.text(mid * CELL, floorY(s.level) - 26, `-$${e.cost.toLocaleString('en-US')}`, P.red2);

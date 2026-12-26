@@ -19,6 +19,9 @@ export const P = {
   gold: '#f6b94a', lamp: '#fff0b0', screen: '#9fe0d8', coffee: '#5a3524', pink: '#e79a8f',
   skin: '#f0bd92', hat: '#f2b53a', hatHi: '#ffe08a', vest: '#e8742f', vestHi: '#fff0b0', jeans: '#3f5f8a', boots: '#4a2d22',
 
+  skinA: '#f0bd92', skinB: '#d49a6c', skinC: '#a86e48', skinD: '#7a4a32',
+  hairA: '#3a2620', hairB: '#7a4526', hairC: '#d9a24e', hairD: '#8d8790', hairE: '#a8432c', navy: '#34405e',
+
   sky0: '#79b1d2', sky1: '#b8d6dc', sky2: '#f4d6a6',
   dusk0: '#5d5a92', dusk1: '#d9846e', dusk2: '#f5b866',
   night0: '#121029', night1: '#221f45', night2: '#3b2f55',

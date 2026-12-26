@@ -1,6 +1,6 @@
 // Glue: the loop, the chosen tool and what it would build, and the player's actions.
 import { applyCssVars } from './palette.js';
-import { CELL, FLOOR_H, START } from './tuning.js';
+import { CELL, FLOOR_H, START, LIFT } from './tuning.js';
 import { ITEMS } from './rooms.js';
 import { Sim, aimSection } from './sim.js';
 import { buildArt } from './art.js';
@@ -15,7 +15,7 @@ buildArt();
 const params = new URLSearchParams(location.search);
 const game = {
   sim: new Sim({ seed: Math.floor(Math.random() * 1e9), cash: +params.get('cash') || START.cash }),   // ?cash=1000000 to try things out
-  tool: null, speed: 1, lastSpeed: 1, hoverJob: null, plans: [], removing: null,
+  tool: null, speed: 1, lastSpeed: 1, hoverJob: null, plans: [], removing: null, shaft: null, moaned: 0,
 
   setTool(id) { this.tool = id; ui.showTool(id); },
   setSpeed(v) { if (v) this.lastSpeed = v; this.speed = v; ui.showSpeed(v); },
@@ -27,11 +27,16 @@ const game = {
 
   // Work out what the tool would do at the pointer (every frame, as the camera moves too).
   aim() {
-    this.plans = []; this.removing = null;
+    this.plans = []; this.removing = null; this.shaft = null;
     const at = input.at(), d = input.drag, t = this.sim.tower;
     if (!this.tool || !at || d?.mode === 'pan') return;
     const from = d?.mode === 'place' ? d : null;
     if (this.tool === 'remove') { this.removing = this.removable(at); return; }
+    if (this.tool === 'car') {
+      const s = this.sim.routes.shaftAt(at.level, at.cell);
+      this.shaft = { ...s, at, problem: this.sim.carProblem(at.level, at.cell) };
+      return;
+    }
     let plans;
     if (this.tool === 'floor' && !from && t.covers(at.level, at.cell, at.cell + 1)) return;      // over a floor that is there
     if (this.tool === 'floor') plans = [aimSection(t, from ? from.level : at.level, at.cell, from ? from.cell : null)];
@@ -63,6 +68,7 @@ const game = {
     const d = input.drag, t = this.sim.tower;
     if (this.tool === 'floor' && t.covers(d.level, d.cell, d.cell + 1)) return;
     if (this.removing) { if (this.removing.built) this.sim.demolish(this.removing.id); else this.cancel(this.removing.id); return; }
+    if (this.shaft) { if (!this.sim.addCar(this.shaft.at.level, this.shaft.at.cell)) ui.toast(this.shaft.problem); return; }
     const ok = this.plans.filter((p) => !p.problem);
     if (!ok.length && this.plans.length) ui.toast(this.plans[0].problem);
     const top = this.sim.tower.top(), bottom = this.sim.tower.bottom();
@@ -76,6 +82,7 @@ const game = {
   tip() {
     const p = input.pointer;
     if (p && this.removing) return ui.tip(this.removing.built ? 'Remove' : 'Cancel', p.x, p.y, true);
+    if (p && this.shaft) return ui.tip(this.shaft.problem || `Extra car, ${money(LIFT.carCost)}`, p.x, p.y, !!this.shaft.problem);
     if (!p || !this.plans.length) return ui.tip(null);
     const ok = this.plans.filter((q) => !q.problem);
     if (!ok.length) return ui.tip(this.plans[0].problem, p.x, p.y, true);
@@ -85,6 +92,10 @@ const game = {
 
   react(e) {
     fx.on(e);
+    if (e.type === 'gaveUp' && this.moaned !== this.sim.day) {      // once a day is enough
+      this.moaned = this.sim.day;
+      ui.toast('Someone gave up waiting for the elevator. An extra car or a second shaft would help');
+    }
     if (e.type === 'milestone') {
       const b = this.sim.tower.extent(e.level);
       fx.confetti(((b.x0 + b.x1) / 2) * CELL, -(e.level + 1) * FLOOR_H);
@@ -113,7 +124,7 @@ function frame(now) {
   input.step(dt);
   renderer.step(dt, game.sim.tower);
   game.aim();
-  renderer.draw(game.sim, fx, { plans: game.plans, remove: game.removing, hoverJob: game.hoverJob });
+  renderer.draw(game.sim, fx, { plans: game.plans, remove: game.removing, shaft: game.shaft && game.shaft.x !== undefined ? game.shaft : null, hoverJob: game.hoverJob });
   game.tip();
   uiT -= dt;
   if (uiT <= 0) { uiT = 0.1; ui.update(game.sim, fx); }

@@ -1,8 +1,9 @@
 // Draws the game: a small canvas at one pixel per world pixel, scaled up by a whole number.
 // It only reads the simulation. World px: x to the right, y down, 0 at street level.
 import { P, rgba } from './palette.js';
-import { CELL, FLOOR_H, LOT_W, VIEW } from './tuning.js';
-import { art, roomSprite } from './art.js';
+import { CELL, FLOOR_H, LOT_W, VIEW, PEOPLE } from './tuning.js';
+import { ITEMS } from './rooms.js';
+import { art, roomSprite, drawCab } from './art.js';
 import { City } from './city.js';
 import { nightAmount } from './daynight.js';
 import { sectionStage } from './build.js';
@@ -95,14 +96,18 @@ export class Renderer {
       if (i.built) g.drawImage(roomSprite(i.type, i.level), X(i.x * CELL), Y(-(i.level + 1) * FLOOR_H));
       else this.drawItemJob(i, sim.site.progress(sim.site.job(i.id)), ghost?.hoverJob === i.id);
     }
+    this.drawInside(sim, n, visible);
+    this.drawCars(sim);
     for (const s of t.sections) if (s.built && visible(s.level)) { this.drawLights(s, fx); this.drawEdges(s, t); }
     this.drawRoof(t);
+    this.drawPeople(sim, fx, visible);
     this.drawBuilders(sim, fx);
     this.drawParts(fx);
     if (ghost) this.drawGhost(ghost, fx);
 
     const c = this.ctx;
     c.drawImage(this.view, 0, 0, w * this.scale, h * this.scale);
+    this.drawSigns(sim);
     this.drawTexts(fx);
   }
 
@@ -306,6 +311,87 @@ export class Renderer {
     }
   }
 
+  // One person with their feet on the line y (screen px of the small canvas).
+  person(p, pose, x, y) { const img = art.people[p.look % art.people.length][pose][p.face < 0 ? 1 : 0]; this.v.drawImage(img, x - 5, y - 13); }
+
+  // Who is in the rooms. After dark a room without anyone awake has its lights off.
+  drawInside(sim, n, visible) {
+    const g = this.v, by = new Map(), h = sim.hour, asleep = h >= 23 || h < 6.5;
+    for (const p of sim.state.people) if (p.state === 'inside') by.set(p.room, [...(by.get(p.room) || []), p]);
+    for (const i of sim.tower.items) {
+      const def = ITEMS[i.type];
+      if (!i.built || !def.spots || !visible(i.level)) continue;
+      const x = this.X(i.x * CELL), y = this.Y(-i.level * FLOOR_H), inside = by.get(i.id) || [], bed = def.path === 'hotel' && asleep;
+      if (!bed) for (const p of inside) {
+        const [px, , pose] = def.spots[p.spot];
+        this.person(p, pose ? 'sit' : 'stand', x + px, y - 3 - (pose === 'stool' ? 4 : 0));
+      }
+      if (n > 0 && (bed || !inside.length)) {
+        g.fillStyle = rgba(P.night0, n * 0.62); g.fillRect(x + 1, y - FLOOR_H + 3, i.w * CELL - 2, FLOOR_H - 6);
+        if (inside.length) this.zzz(x + 10, y - 16, i.id);
+      }
+    }
+  }
+  zzz(x, y, id) {
+    const g = this.v, t = (this.lastT + id * 0.7) % 3;
+    g.fillStyle = rgba(P.white, Math.max(0, 0.9 - t * 0.3));
+    const zx = x + Math.round(t * 3), zy = y - Math.round(t * 5);
+    g.fillRect(zx, zy, 4, 1); g.fillRect(zx + 2, zy + 1, 1, 1); g.fillRect(zx + 1, zy + 2, 1, 1); g.fillRect(zx, zy + 3, 4, 1);
+  }
+
+  drawCars(sim) {
+    const g = this.v;
+    sim.routes.refresh();
+    for (const s of sim.routes.shafts) {
+      const cars = sim.elevators.carsOf(s), x = this.X(s.x * CELL), top = this.Y(-(s.hi + 1) * FLOOR_H) + 4;
+      const wide = cars.length === 1;
+      // two lanes side by side; a third and fourth car run behind them
+      cars.map((c, i) => [c, i]).reverse().forEach(([c, i]) => {
+        const w = wide ? 22 : 13, cx = x + (wide ? 5 : 3 + (i % 2) * 13), y = this.Y(-c.level * FLOOR_H) - 35;
+        if (y > this.h || y < -40) return;
+        g.fillStyle = P.metal2; g.fillRect(cx + (w >> 1), Math.max(0, top), 1, Math.max(0, y - Math.max(0, top)));
+        drawCab(g, cx, y, w);
+        sim.elevators.riders(c).forEach((p, k, all) => {
+          const step = Math.min(5, (w - 9) / Math.max(1, all.length - 1));
+          this.person(p, 'stand', Math.round(cx + 5 + (all.length > 1 ? k * step : (w - 9) / 2)), y + 30);
+        });
+      });
+    }
+  }
+
+  drawPeople(sim, fx, visible) {
+    const g = this.v;
+    for (const p of sim.state.people) {
+      if (p.state === 'inside' || p.state === 'ride' || !(visible(Math.floor(p.level)) || visible(Math.ceil(p.level)))) continue;
+      const x = this.X(p.x * CELL), y = this.Y(-p.level * FLOOR_H) - (p.level === 0 && p.state === 'walk' ? 2 : 3);
+      this.person(p, p.moving ? (Math.floor(p.x * 1.8 + p.id * 0.5) % 2 ? 'walk0' : 'walk1') : 'stand', x, y);
+      // waiting too long shows above their head
+      const cross = p.angry ? 1 : p.state === 'wait' ? p.wait / PEOPLE.patience : p.state === 'stuck' ? 1 : 0;
+      if (cross > 0.4) {
+        const c = cross > 0.75 ? P.red1 : P.gold, by = y - 21 - (cross > 0.75 && Math.floor(fx.t * 4) % 2 ? 1 : 0);
+        g.fillStyle = P.ink; g.fillRect(x - 2, by - 1, 4, 8);
+        g.fillStyle = c; g.fillRect(x - 1, by, 2, 4); g.fillRect(x - 1, by + 5, 2, 1);
+      }
+    }
+  }
+
+  // A sign on floors with rooms that nobody can get to.
+  drawSigns(sim) {
+    const c = this.ctx, k = this.dpr, levels = new Set(sim.tower.items.filter((i) => i.built && ITEMS[i.type].spots).map((i) => i.level));
+    c.font = `bold ${Math.round(12 * k)}px "Trebuchet MS", "Segoe UI", sans-serif`;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const l of levels) {
+      const text = sim.routes.problem(l);
+      if (!text) continue;
+      const e = sim.tower.extent(l, true), s = this.toScreen(((e.x0 + e.x1) / 2) * CELL, -(l + 0.5) * FLOOR_H);
+      const w = c.measureText(text).width + 18 * k, h = 22 * k, x = s.x * k - w / 2, y = s.y * k - h / 2;
+      c.fillStyle = P.ink; c.fillRect(x - 2 * k, y - 2 * k, w + 4 * k, h + 4 * k);
+      c.fillStyle = P.red0; c.fillRect(x, y, w, h);
+      c.fillStyle = P.cream; c.fillText(text, s.x * k, s.y * k);
+    }
+    c.textBaseline = 'alphabetic';
+  }
+
   drawBuilders(sim, fx) {
     const g = this.v, seen = [];
     sim.state.builders.forEach((b, i) => {
@@ -330,7 +416,7 @@ export class Renderer {
   }
 
   // What the chosen tool would build here (one or more plans), or what would be removed.
-  drawGhost({ plans = [], remove }, fx) {
+  drawGhost({ plans = [], remove, shaft }, fx) {
     const g = this.v, off = Math.floor(fx.t * 8) % 6;
     for (const { plan, problem } of plans) {
       const col = problem ? P.bad : P.good;
@@ -339,6 +425,10 @@ export class Renderer {
       if (plan.kind === 'item') { g.globalAlpha = 0.65; g.drawImage(roomSprite(plan.type, plan.level), x, y); g.globalAlpha = 1; }
       g.fillStyle = rgba(col, plan.kind === 'item' ? 0.2 : 0.3); g.fillRect(x, y, w * CELL, FLOOR_H);
       this.dashes(x, y, w * CELL, FLOOR_H, col, off);
+    }
+    if (shaft) {
+      const x = this.X(shaft.x * CELL), y = this.Y(-(shaft.hi + 1) * FLOOR_H), h = (shaft.hi - shaft.lo + 1) * FLOOR_H;
+      this.dashes(x, y, ITEMS.elevator.w * CELL, h, shaft.problem ? P.bad : P.good, off);
     }
     if (remove) {
       const x = this.X(remove.x * CELL), y = this.Y(-(remove.level + 1) * FLOOR_H);

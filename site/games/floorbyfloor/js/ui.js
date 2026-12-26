@@ -1,6 +1,6 @@
 // The panels around the picture: money and time, the build menu, the queue, messages.
 import { ITEMS, PATHS } from './rooms.js';
-import { BUILD, METRES } from './tuning.js';
+import { BUILD, METRES, LIFT } from './tuning.js';
 import { iconURL } from './art.js';
 import { entityName } from './sim.js';
 
@@ -13,6 +13,7 @@ const TOOLS = {
   floor: { name: 'Floor', path: 'structure', price: 'from $220 a cell', text: 'Click above the tower for a full floor, or drag its width. Below ground digs a basement; beside a floor widens it. Right-drag to look around.' },
   remove: { name: 'Remove', path: 'structure', price: 'free', text: 'Clears a finished room, or cancels a blueprint.' },
 };
+TOOLS.car = { name: 'Extra car', path: 'structure', price: money(LIFT.carCost), text: `Click a finished elevator to add a car, up to ${LIFT.maxCars} in a shaft. More cars, shorter queues.` };
 const toolInfo = (id) => TOOLS[id] || { ...ITEMS[id], price: money(ITEMS[id].cost) };
 
 export class UI {
@@ -29,7 +30,7 @@ export class UI {
 
   buildMenu() {
     const tabs = $('tabs'), cards = $('cards');
-    const ids = ['floor', ...Object.keys(ITEMS).filter((k) => !ITEMS[k].fixed), 'remove'];
+    const ids = ['floor', ...Object.keys(ITEMS).filter((k) => !ITEMS[k].fixed), 'car', 'remove'];
     const show = (path) => {
       for (const t of tabs.children) t.classList.toggle('sel', t.dataset.path === path);
       for (const c of cards.children) c.hidden = c.dataset.path !== path;
@@ -61,6 +62,7 @@ export class UI {
     set($('cash'), money(s.cash));
     set($('clock'), `Day ${sim.day}, ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
     set($('height'), `${Math.round(fx.shown * METRES)} m`);
+    set($('people'), String(s.people.length));
     set($('builders'), `${s.builders.length}`);
     this.updateQueue(sim);
   }

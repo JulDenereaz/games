@@ -2,7 +2,7 @@
 // A floor is 40 px high: 3 px of ceiling, the room, and 3 px of slab people stand on (y = 37).
 // Windows are real holes with a hint of glass, so the city and the time of day show through.
 import { P, rgba } from './palette.js';
-import { CELL, FLOOR_H } from './tuning.js';
+import { CELL, FLOOR_H, PEOPLE } from './tuning.js';
 import { ITEMS } from './rooms.js';
 import { rng } from './noise.js';
 
@@ -32,9 +32,9 @@ class Pix {
 
 // ---- characters from small text pictures ----
 const INK = { y: P.hat, Y: P.hatHi, s: P.skin, k: P.ink, o: P.vest, O: P.vestHi, b: P.jeans, B: P.boots, h: P.metal2, H: P.metal3, w: P.wood2 };
-function figure(rows) {
+function figure(rows, colors = INK) {
   const w = Math.max(...rows.map((r) => r.length)) + 2, h = rows.length + 2, p = new Pix(w, h);
-  const at = (x, y) => { const c = rows[y]?.[x]; return c && c !== '.' ? INK[c] : null; };
+  const at = (x, y) => { const c = rows[y]?.[x]; return c && c !== '.' ? colors[c] : null; };
   for (let y = -1; y <= rows.length; y++) for (let x = -1; x < w - 1; x++) {
     const c = at(x, y);
     if (c) p.r(x + 1, y + 1, 1, 1, c);
@@ -57,6 +57,25 @@ const BUILDER = {
   swing0: ['...yYyy.hhH.', '..yyYyyyyw..', '...ssks..w..', '...ssss.s...', '..ooOooss...', '..soOo......', '..sOOO......', '...ooo......', ...LEGS],
   swing1: [...HEAD, '..ooOoo.....', '..soOosswwh.', '..sOOO....H.', '...ooo....h.', ...LEGS],
 };
+
+// ---- the people of the tower: a few hair cuts, clothes and colours, mixed by number ----
+const HAIR = [['..hhhh..', '.hhhhh..', '..hsks..', '..ssss..'], ['..hhhh..', '.hhhhhh.', '.hhsks..', '.hhsss..'], ['...hh...', '..hhhh..', '..ssks..', '..ssss..']];
+const TOP_ROWS = ['..tttt..', '.tTttts.', '.sTttts.', '..tttt..'];
+const POSES = {
+  stand: [...TOP_ROWS, '..pppp..', '..p..p..', '..p..p..', '..ff.ff.'],
+  walk0: [...TOP_ROWS, '..pppp..', '.pp..pp.', '.p....p.', '.ff...ff'],
+  walk1: [...TOP_ROWS, '..pppp..', '...pp...', '...pp...', '...fff..'],
+  sit: [...TOP_ROWS, '..ppppp.', '..ppppp.', '.....pp.', '.....fff'],
+};
+const SKINS = ['skinA', 'skinB', 'skinC', 'skinD'], HAIRS = ['hairA', 'hairB', 'hairC', 'hairD', 'hairE'];
+const TOPS = [['blue1', 'blue2'], ['red1', 'red2'], ['teal1', 'teal2'], ['cream', 'white'], ['plum1', 'plum2'], ['leaf2', 'leaf3'], ['gold', 'lamp']];
+const PANTS = ['navy', 'metal0', 'wood1', 'jeans', 'plum0'];
+function personSprites(i) {
+  const [t, T] = TOPS[i % TOPS.length], out = {};
+  const colors = { h: P[HAIRS[(i * 3) % HAIRS.length]], s: P[SKINS[(i * 5 + (i >> 2)) % SKINS.length]], k: P.ink, t: P[t], T: P[T], p: P[PANTS[(i * 2) % PANTS.length]], f: P.ink };
+  for (const [pose, rows] of Object.entries(POSES)) { const c = figure([...HAIR[i % HAIR.length], ...rows], colors); out[pose] = [c, flip(c)]; }
+  return out;
+}
 
 // ---- the bare floor, one cell at a time, stage by stage (0 frame, 1 slab, 2 walls, 3 windows) ----
 function slab(p, w, under) {
@@ -188,13 +207,15 @@ const ROOMS = {
     for (let i = 0; i < 34; i++) p.r(i, Math.max(0, 25 - Math.floor(i * 0.75)), 2, 1, P.red1);
     return p.r(34, 24, 9, 6, P.leaf1).r(35, 25, 7, 4, P.leaf3).r(38, 26, 2, 2, P.white).ends();
   },
+  // an open shaft: the cars are drawn on top as they pass
   elevator(u) {
     const p = new Pix(32, FLOOR_H);
-    p.r(0, 0, 32, 40, P.metal0).r(0, 0, 2, 40, P.metal2).r(30, 0, 2, 40, P.metal1);
-    p.r(5, 9, 22, 28, P.gold).r(6, 10, 20, 27, P.metal2);
-    p.r(6, 10, 9, 27, P.metal2).r(7, 11, 1, 25, P.metal3).r(17, 11, 1, 25, P.metal3).r(15, 10, 1, 27, P.ink).r(14, 10, 1, 27, P.metal1);
-    p.r(11, 4, 10, 4, P.ink).r(13, 5, 2, 2, P.gold).r(17, 5, 2, 2, P.wood1).r(28, 24, 1, 2, P.lamp);
-    return p.r(0, 37, 32, 1, P.wood3).r(0, 38, 32, 2, P.stone0);
+    p.r(0, 0, 32, 40, P.ui0).r(4, 0, 24, 40, P.ink);
+    for (const x of [6, 25]) p.r(x, 0, 1, 40, P.metal0);
+    for (let y = 6; y < 40; y += 10) p.r(5, y, 22, 1, P.stone0);
+    p.r(0, 0, 3, 40, P.metal1).r(0, 0, 1, 40, P.metal2).r(29, 0, 3, 40, P.metal1).r(31, 0, 1, 40, P.metal0);
+    p.r(0, 37, 4, 3, P.gold).r(28, 37, 4, 3, P.gold).r(0, 3, 4, 1, P.gold).r(28, 3, 4, 1, P.gold);
+    return p.r(1, 24, 1, 2, P.lamp);
   },
   single(u) {
     const p = new RoomArt(3, P.teal2, P.teal1, P.wood3, u);
@@ -277,7 +298,7 @@ const ROOMS = {
   },
 };
 
-export const art = { cells: [], under: [], rooms: {}, builder: {} };
+export const art = { cells: [], under: [], rooms: {}, builder: {}, people: [] };
 
 export function buildArt() {
   for (let s = 0; s < 4; s++) {
@@ -285,6 +306,7 @@ export function buildArt() {
     art.under.push([cellSprite(s, false, true), cellSprite(s, true, true)]);
   }
   for (const type of Object.keys(ITEMS)) art.rooms[type] = [ROOMS[type](false).c, ROOMS[type](true).c];
+  for (let i = 0; i < PEOPLE.looks; i++) art.people.push(personSprites(i));
   for (const [k, rows] of Object.entries(BUILDER)) { const c = figure(rows); art.builder[k] = [c, flip(c)]; }
 }
 export const roomSprite = (type, level) => art.rooms[type][level < 0 ? 1 : 0];
@@ -297,6 +319,17 @@ export function iconURL(type) {
   else if (type === 'remove') {
     p.r(0, 0, w, FLOOR_H, P.ui0);
     for (let i = 0; i < 20; i++) p.r(6 + i, 10 + i, 3, 2, P.red1).r(25 - i, 10 + i, 3, 2, P.red1);
+  } else if (type === 'elevator' || type === 'car') {
+    p.x.drawImage(roomSprite('elevator', 1), 0, 0);
+    drawCab(p.x, 5, 7, 22);
+    if (type === 'car') p.r(20, 4, 9, 3, P.good).r(23, 1, 3, 9, P.good);
   } else p.x.drawImage(roomSprite(type, 1), 0, 0);
   return p.c.toDataURL();
+}
+
+// An elevator car, 30 px high, with room for the riders to be seen.
+export function drawCab(g, x, y, w) {
+  const R = (a, b, c, d, col) => { g.fillStyle = col; g.fillRect(a, b, c, d); };
+  R(x, y, w, 32, P.metal1); R(x + 1, y + 3, w - 2, 27, P.plaster2); R(x + 1, y + 3, w - 2, 1, P.lamp);
+  R(x + 1, y + 20, w - 2, 1, P.wood2); R(x, y, w, 1, P.metal3); R(x, y + 30, w, 2, P.gold);
 }
