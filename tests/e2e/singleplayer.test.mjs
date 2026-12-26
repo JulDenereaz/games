@@ -14,10 +14,10 @@ test('a new world: choose a cat, walk, dig, and find it again after a reload', a
   assert.equal(await p.evaluate(() => underpurr.catName), 'Biscuit');
   assert.equal(await p.evaluate(() => underpurr.coat), 'white');
 
-  // walk right for a moment (on a flat path cleared for it, whatever the world looks like there)
+  // walk right for a moment (on a flat path cleared for it, thick enough that the dug dirt can't fall into a cave)
   await p.evaluate(() => {
     const g = underpurr, tx = Math.floor(g.cat.cx / 16), ty = Math.floor((g.cat.y + g.cat.h) / 16);
-    for (let x = tx - 1; x <= tx + 8; x++) { for (let y = ty - 3; y < ty; y++) g.world.set(x, y, 0); g.world.set(x, ty, 2); }
+    for (let x = tx - 1; x <= tx + 8; x++) { for (let y = ty - 3; y < ty; y++) g.world.set(x, y, 0); for (let y = ty; y < ty + 3; y++) g.world.set(x, y, 2); }
   });
   const x0 = await p.evaluate(() => underpurr.cat.x);
   await p.focus('#game');
