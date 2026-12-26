@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Underpurr</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="style.css">
@@ -16,10 +16,28 @@
   <div id="tags"></div>
   <button id="room" hidden title="Room code: click to copy"></button>
 
+  <!-- touch controls (js/touch.js) -->
+  <div id="touch" hidden>
+    <div class="top">
+      <button data-do="inventory" tabindex="-1">Satchel</button>
+      <button data-do="pause" tabindex="-1" aria-label="Pause">II</button>
+    </div>
+    <div id="stick"><div id="ring"></div><div id="knob"></div></div>
+    <div class="paws">
+      <div class="now">
+        <button data-do="eat" id="touch-eat" tabindex="-1" hidden>Eat</button>
+        <button data-do="interact" id="touch-use" tabindex="-1" hidden></button>
+      </div>
+      <button data-do="paw" tabindex="-1">Paw</button>
+      <button data-do="pounce" tabindex="-1">Pounce</button>
+    </div>
+  </div>
+
   <div id="panel" hidden>
     <div class="box panel-box">
       <section class="inv">
-        <h2>Satchel <small>E to close</small></h2>
+        <h2>Satchel <small class="keys-only">E to close</small>
+          <span class="touch-only"><button id="btn-drop">Drop one</button> <button id="btn-close">Close</button></span></h2>
         <div id="inv-main" class="grid"></div>
         <div id="inv-hot" class="grid hot"></div>
         <p id="wearing"></p>
@@ -42,6 +60,7 @@
         <button id="btn-new">New world</button>
         <button id="btn-friends">Play with friends</button>
         <button id="btn-controls">Controls</button>
+        <button id="btn-exit" class="touch-only" hidden>Exit</button>
       </div>
     </div>
   </div>
@@ -68,6 +87,7 @@
       <button data-act="friends" id="btn-menu-friends">Play with friends</button>
       <button data-act="daynight" id="btn-daynight">Skip to night</button>
       <button data-act="controls">Controls</button>
+      <button data-act="fullscreen" id="btn-fullscreen" class="touch-only" hidden>Full screen</button>
       <button data-act="new" id="btn-menu-new">New world</button>
       <button data-act="exit">Exit to game list</button>
     </div>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Floor by Floor</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" tabindex="0"></canvas>
+
+  <div id="hud">
+    <div class="box"><b id="cash"></b></div>
+    <div class="box"><span id="clock"></span>
+      <span id="speeds">
+        <button data-speed="0" title="Pause (Space)" aria-label="Pause">II</button>
+        <button data-speed="1" title="Normal speed (1)">1×</button>
+        <button data-speed="2" title="Faster (2)">2×</button>
+        <button data-speed="4" title="Fastest (3)">4×</button>
+      </span></div>
+    <div class="box"><span class="dim">Height</span> <b id="height"></b></div>
+    <div class="box"><span class="dim">People</span> <b id="people"></b></div>
+    <div class="box"><span class="dim">Builders</span> <b id="builders"></b> <button id="btn-hire">Hire</button></div>
+  </div>
+
+  <aside id="queue" class="box" hidden>
+    <h2>To build <small id="queue-count"></small></h2>
+    <ol id="jobs"></ol>
+  </aside>
+
+  <div id="build" class="box">
+    <div class="head"><div id="tabs"></div><p id="hint"></p></div>
+    <div id="cards"></div>
+  </div>
+
+  <div id="tip" hidden></div>
+  <div id="toast" role="status"></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

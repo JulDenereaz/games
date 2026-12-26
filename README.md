@@ -57,7 +57,8 @@ GitHub release and publishes the `vX.Y.Z` image. Details in [CLAUDE.md](CLAUDE.m
 ## Adding a game
 
 1. Create `site/games/<name>/` with an `index.html` (plain static files, no build step).
-2. Add an entry to `site/games.json` (`aspect` = width/height of the frame it is shown in on the homepage).
+2. Add an entry to `site/games.json` (`aspect` = width/height of the frame it is shown in on the homepage;
+   `"fillPhone": true` gives it the whole screen on phones, so it then needs its own "exit" action).
    If the game has an "exit" action, have it call
    `window.parent.postMessage({ type: 'games:exit' }, location.origin)` when embedded.
 3. Commit it as `[feat] <name>: add <Name>` and push to `main`. CI tests it and publishes the image to
@@ -101,6 +102,10 @@ A 2D pixel-art survival sandbox where you play a cat.
   scratching post, kiln, claw gear (twig → stone → copper → iron) that digs harder blocks, torches, cat bed (respawn point)
 - `Q` interacts: scratch a scratching post (claws dig 30% faster for a minute), sleep in your bed
   (heals faster, sets your respawn point, and at night time flies until morning). `G` drops an item
+- Touch screens (`js/touch.js`), upright or sideways: a stick walks (past its ring: runs), climbs and dives; hold
+  **Pounce** to wind up, drag to aim, let go to leap; **Paw** swipes, or digs where the stick points. Touch a block to dig
+  it, or an open spot to place the selected block. Eat, Scratch, Sleep and Nuzzle buttons appear when they do something; a long
+  press splits a stack in the satchel. The controls follow whatever was used last, touch or mouse
 - Survival: 9 hearts, hunger, fall damage only above 10 blocks; hunt mice in caves and on the grass (crouching keeps
   them from noticing you), fish in ponds (pounce in from the shore, or swipe up close) and birds: sparrows (robins
   in the snow) peck on the ground, perch on tree tops and fly over, and take off as soon as they spot a cat in the

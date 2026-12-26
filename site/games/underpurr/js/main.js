@@ -1,7 +1,7 @@
 // Underpurr: boot, game loop, and the glue between the modules.
 import { applyCssVars, COATS } from './palette.js';
 import { buildArt, catPreviewURL } from './art.js';
-import { TS, REACH, AUTOSAVE_EVERY, SURVIVAL, CAT, DAY_LENGTH, INTERACT } from './tuning.js';
+import { TS, REACH, AUTOSAVE_EVERY, SURVIVAL, CAT, DAY_LENGTH, INTERACT, TOUCH } from './tuning.js';
 import { isNight } from './daynight.js';
 import { B, BLOCKS, isOpen } from './blocks.js';
 import { item } from './items.js';
@@ -13,6 +13,7 @@ import { Drops } from './drops.js';
 import { Survival } from './survival.js';
 import { Inventory } from './inventory.js';
 import { Input } from './input.js';
+import { TouchControls, pawDir } from './touch.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { boxFree } from './physics.js';
@@ -28,6 +29,10 @@ buildArt();
 const canvas = $('game');
 const renderer = new Renderer(canvas);
 const input = new Input(canvas);
+const touch = new TouchControls(input, canvas, {
+  placesAt,
+  changed: (on) => { renderer.touch = on; renderer.resize(); },
+});
 const rand = Math.random;
 
 // Blocks that need something solid under them (they break when it goes).
@@ -137,10 +142,11 @@ function save() {
   });
 }
 
-function hint(key, text) {
+// `touchText`: the same tip for a touch screen, where it would name keys
+function hint(key, text, touchText = text) {
   if (game.hints[key]) return;
   game.hints[key] = true;
-  ui.toast(text, 5000);
+  ui.toast(touch.on ? touchText : text, 5000);
 }
 
 // ------------------------------------------------------------------------------------------
@@ -163,7 +169,8 @@ game.craft = (r) => {
   const left = game.inv.add(id, n);
   if (left) game.dropAtCat(id, left);
   ui.toast(`Crafted ${item(id).name}${n > 1 ? ' ×' + n : ''}`, 1500);
-  if (id === B.POST) hint('post', 'Place the scratching post (select it, right-click on the ground) to craft claws next to it.');
+  if (id === B.POST) hint('post', 'Place the scratching post (select it, right-click on the ground) to craft claws next to it.',
+    'Place the scratching post (select it, then tap the ground) to craft claws next to it.');
   if (item(id).claw) ui.toast(`You now wear ${item(id).name}. Digging is faster.`, 3000);
 };
 
@@ -189,7 +196,7 @@ function breakBlock(tx, ty) {
   // things standing on it fall too
   const above = world.get(tx, ty - 1);
   if (NEEDS_FLOOR.has(above) || BLOCKS[above].plant) breakBlock(tx, ty - 1);
-  if (id === B.LOG) hint('log', 'Press E (or Tab) to open your satchel and turn logs into planks.');
+  if (id === B.LOG) hint('log', 'Press E (or Tab) to open your satchel and turn logs into planks.', 'Tap Satchel to turn logs into planks.');
 }
 
 // Scratching a trunk brings the whole tree down.
@@ -247,11 +254,47 @@ function eatSelected() {
   return true;
 }
 
-function updateHands(dt) {
+// Touch: does a finger at (x, y) on the canvas place the selected block? Only on an open spot
+// it fits in, and not on top of a critter: that is a swipe.
+function placesAt(x, y) {
+  const s = game.inv.selected();
+  if (!game.world || !s || item(s.id).place === null) return false;
+  const p = renderer.toWorld(x, y);
+  if (game.critters.list.some((m) => Math.hypot(m.x + m.w / 2 - p.x, m.y + m.h / 2 - p.y) < TOUCH.nearCritter)) return false;
+  return canPlace(item(s.id).place, Math.floor(p.x / TS), Math.floor(p.y / TS));
+}
+
+// Touch: there is no cursor, so work out where the cat aims from what the fingers do.
+// Returns what the paws do there (like input.mouse), or null for nothing.
+let leapSide = 0;
+function touchHands() {
+  const { cat } = game, m = input.mouse;
+  if (input.held('jump') || cat.state === 'charge') {
+    // the leap goes ahead of the cat, or the way the stick is pushed; dragging moves the target
+    const dir = (input.held('right') ? 1 : 0) - (input.held('left') ? 1 : 0);
+    leapSide = dir || leapSide || cat.face;
+    const inView = (v, size) => Math.max(-size / 2, Math.min(size / 2, v));
+    game.aim = {
+      x: cat.cx + inView(leapSide * TOUCH.leapAhead + touch.leap.x * TOUCH.leapDrag, renderer.w - TS),
+      y: cat.cy + inView(touch.leap.y * TOUCH.leapDrag, renderer.h - TS),
+    };
+    return null;
+  }
+  leapSide = 0;
+  if (input.held('paw') || input.pressed('paw')) {
+    const d = pawDir(input.down, cat.face);
+    game.aim = { x: cat.cx + d.x * TS, y: cat.cy + d.y * TS };
+    return { left: input.held('paw'), leftPressed: input.pressed('paw') };
+  }
+  if (!m.left && !m.right && !m.leftPressed && !m.rightPressed) return null;
+  game.aim = renderer.toWorld(m.x, m.y);
+  return m;
+}
+
+function updateHands(dt, m) {
   const { inv, cat, world, dig } = game;
-  const m = input.mouse;
   const vx = (m.x * renderer.dpr) / renderer.scale, vy = (m.y * renderer.dpr) / renderer.scale;
-  const hb = ui.hotbarHit(vx, vy, renderer.w, renderer.h);
+  const hb = m.x === undefined ? -1 : ui.hotbarHit(vx, vy, renderer.w, renderer.h);
   if (hb >= 0) {
     if (m.leftPressed || m.rightPressed) { inv.sel = hb; showSel(); }
     dig.target = null; dig.progress = 0;
@@ -281,7 +324,9 @@ function updateHands(dt) {
   }
 
   // right mouse: place the selected block or eat the selected food
-  if (m.rightPressed && it) { if (it.place !== null) place(tx, ty); else if (it.food) eatSelected(); }
+  // (a finger that started by placing goes on placing as it moves)
+  if (touch.on && m.right && it && it.place !== null) place(tx, ty);
+  else if (m.rightPressed && it) { if (it.place !== null) place(tx, ty); else if (it.food) eatSelected(); }
 
   // left mouse: dig
   if (m.left && diggable) {
@@ -307,10 +352,12 @@ function update(dt) {
   const { cat, world, survival } = game;
   game.time += dt;
   game.clock = (game.clock + dt / DAY_LENGTH) % 1;
-  game.aim = renderer.toWorld(input.mouse.x, input.mouse.y);
+  let hands = input.mouse;
+  if (touch.on) hands = touchHands();
+  else game.aim = renderer.toWorld(input.mouse.x, input.mouse.y);
   cat.digging = false;
-  if (!ui.panelOpen && !game.paused) updateHands(dt);
-  else game.dig.target = null;
+  if (hands && !ui.panelOpen && !game.paused) updateHands(dt, hands);
+  else { game.dig.target = null; game.dig.key = null; game.swipeCD = Math.max(0, (game.swipeCD || 0) - dt); }
   if (game.swipeFx) { game.swipeFx.t -= dt; if (game.swipeFx.t <= 0) game.swipeFx = null; }
 
   cat.step(dt, input, world, game.aim);
@@ -366,7 +413,8 @@ function update(dt) {
     if (!isNight(game.clock) && game.clock < 0.3) { cat.state = 'move'; game.sleptAtNight = false; ui.toast(`Good morning, ${game.catName}! Well rested.`, 1800); }
   }
   updatePrompt();
-  if (survival.hunger < 12) hint('hungry', 'Getting hungry… Mice live in caves. Hold Space to crouch and stalk, point at where to land, release to pounce! Or swipe with left click up close.');
+  if (survival.hunger < 12) hint('hungry', 'Getting hungry… Mice live in caves. Hold Space to crouch and stalk, point at where to land, release to pounce! Or swipe with left click up close.',
+    'Getting hungry… Mice live in caves. Hold Pounce to crouch and stalk, drag to aim, let go to leap! Or swipe with Paw up close.');
 
   if (survival.dead) die();
 
@@ -504,9 +552,17 @@ function updatePrompt() {
   const el = $('prompt');
   const friend = nearbyFriend();
   const t = !friend && game.cat.state === 'move' ? nearbyThing() : null;
+  const what = friend ? 'Nuzzle' : t ? INTERACTIVE[t.id] : '';
+  if (touch.on) {
+    // buttons that are only there when they do something
+    const food = game.inv.selected();
+    $('touch-eat').hidden = !(food && item(food.id).food);
+    $('touch-use').hidden = !what;
+    if (what && $('touch-use').textContent !== what) $('touch-use').textContent = what;
+  }
   if (!t && !friend) { el.classList.remove('show'); return; }
   const k = renderer.scale / renderer.dpr;
-  el.textContent = friend ? 'Q · Nuzzle' : `Q · ${INTERACTIVE[t.id]}`;
+  el.textContent = touch.on ? what : `Q · ${what}`;
   const x = friend ? friend.cx : t.tx * TS + TS / 2, y = friend ? friend.y - 24 : t.ty * TS;
   el.style.left = (x - renderer.cam.x) * k + 'px';
   el.style.top = (y - renderer.cam.y) * k - 6 + 'px';
@@ -518,7 +574,7 @@ function caught(m) {
   const left = game.inv.add(id, 1);
   if (left) game.drops.spawn(id, 1, m.x, m.y, rand);
   ui.toast(`Caught a ${m.kind}!`, 1500);
-  hint('eat', 'Select the food in your hotbar and press F (or right-click) to eat it.');
+  hint('eat', 'Select the food in your hotbar and press F (or right-click) to eat it.', 'Tap the food in your hotbar, then Eat.');
 }
 
 function die() {
@@ -555,11 +611,11 @@ function frameKeys() {
   if (input.wheel) { game.inv.sel = (game.inv.sel + Math.sign(input.wheel) + 9) % 9; input.wheel = 0; showSel(); ui.renderPanel(); }
   if (input.consume('eat')) { if (!eatSelected()) ui.toast('Select some food first (a mouse, fish or bird).', 1500); }
   if (input.consume('interact')) interact();
-  if (input.consume('drop')) {
-    const s = game.inv.selected();
-    if (s) { const id = game.inv.takeSelected(1); game.drops.spawn(id, 1, game.cat.cx + game.cat.face * 14, game.cat.y, rand, { vx: game.cat.face * 90, age: -0.6 }); }
-  }
+  if (input.consume('drop')) game.dropSelected();
 }
+
+game.throwItem = (id) => game.drops.spawn(id, 1, game.cat.cx + game.cat.face * 14, game.cat.y, rand, { vx: game.cat.face * 90, age: -0.6 });
+game.dropSelected = () => { if (game.inv.selected()) game.throwItem(game.inv.takeSelected(1)); };
 
 // ------------------------------------------------------------------------------------------
 // Menus
@@ -581,7 +637,19 @@ const CONTROLS = `<table>
 </table>
 <p>Hunt mice, birds and fish (pounce in from the shore, or swipe up close) to stay fed. Tall grass and reeds hide you: creep through them to get close. Falls under 10 blocks don't hurt: cats land on their feet.</p>`;
 
-const showControls = () => ui.dialog('Controls', CONTROLS, [['Got it', true]]);
+const TOUCH_CONTROLS = `<table>
+<tr><td>Stick</td><td>Walk; keep holding to break into a trot. Push past the ring to run (makes you hungry faster).</td></tr>
+<tr><td>Stick up</td><td>Climb: next to a dirt, grass or plank wall (or pounce into one), and up tree trunks. Down slides down a wall, drops through leaves, and dives in water.</td></tr>
+<tr><td>Pounce (hold)</td><td>Crouch and wind up a pounce, drag to aim, then let go to leap. A tap is a small hop ahead. The dotted path shows the leap; it turns red while you need more wind-up to reach. Crouching also keeps mice from noticing you. On a wall it leaps off.</td></tr>
+<tr><td>Paw</td><td>Swipe: catches a mouse, fish or bird right in front of you. Hold it to dig the next block, ahead or where the stick points.</td></tr>
+<tr><td>Touch the world</td><td>Hold a block to dig it. With a block selected, tap an open spot to place it, or drag to place a row.</td></tr>
+<tr><td>Hotbar</td><td>Tap a slot to choose it. With food selected, an Eat button appears.</td></tr>
+<tr><td>Satchel</td><td>Items and crafting. Tap to move a stack, long-press to split it.</td></tr>
+<tr><td>Scratch, Sleep, Nuzzle</td><td>These buttons appear next to a scratching post, your bed or a friend's cat. Moving stops it.</td></tr>
+</table>
+<p>Cats paddle, they don't jump out of water: swim to the shore. Wet fur makes you slower and hungrier: stand still to shake it off, or sit by a torch. Tall grass and reeds hide you from prey. Falls under 10 blocks don't hurt.</p>`;
+
+const showControls = () => ui.dialog('Controls', touch.on ? TOUCH_CONTROLS : CONTROLS, [['Got it', true]]);
 
 // For now: jump straight to night (or back to morning).
 function toggleDayNight() {
@@ -606,7 +674,8 @@ function resume() {
   $('title').hidden = true;
   game.paused = false;
   canvas.focus();
-  hint('start', `Welcome, ${game.catName}! Hold the left mouse button on a tree trunk to scratch it down.`);
+  hint('start', `Welcome, ${game.catName}! Hold the left mouse button on a tree trunk to scratch it down.`,
+    `Welcome, ${game.catName}! Touch and hold a tree trunk to scratch it down.`);
 }
 
 async function confirmNewWorld() {
@@ -677,6 +746,26 @@ function showTitleCat() {
   el.hidden = false;
 }
 
+function exitGame() {
+  save();
+  if (mp.active) mp.leave();
+  if (window.parent !== window) window.parent.postMessage({ type: 'games:exit' }, location.origin);
+  else ui.toast('Saved. You can close this tab.');
+}
+// on a phone the game covers the whole game list, so the title screen needs a way back too
+$('btn-exit').hidden = window.parent === window;
+$('btn-exit').addEventListener('click', exitGame);
+
+// (iPhones have no full screen for pages: no button there)
+$('btn-fullscreen').hidden = !document.fullscreenEnabled;
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+  } catch { ui.toast('Full screen is not available here.', 1500); }
+}
+document.addEventListener('fullscreenchange', () => { $('btn-fullscreen').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; });
+
 $('menu').addEventListener('click', async (e) => {
   const act = e.target.dataset?.act;
   if (act === 'resume') resume();
@@ -684,12 +773,8 @@ $('menu').addEventListener('click', async (e) => {
   if (act === 'controls') showControls();
   if (act === 'friends') openFriends();
   if (act === 'new') confirmNewWorld();
-  if (act === 'exit') {
-    save();
-    if (mp.active) mp.leave();
-    if (window.parent !== window) window.parent.postMessage({ type: 'games:exit' }, location.origin);
-    else ui.toast('Saved. You can close this tab.');
-  }
+  if (act === 'fullscreen') { toggleFullscreen(); resume(); }
+  if (act === 'exit') exitGame();
 });
 
 $('btn-controls').addEventListener('click', showControls);
@@ -862,6 +947,7 @@ function frame(now) {
   last = now;
   input.enabled = !game.paused && $('dialog').hidden;
   frameKeys();
+  touch.show(!game.paused && $('dialog').hidden && !ui.panelOpen);
   // in multiplayer the world keeps going behind menus (input is off, the friends are still playing)
   const running = game.world && (!game.paused || mp.active);
   if (running) {
