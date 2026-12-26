@@ -9,7 +9,7 @@ relay for Underpurr's multiplayer, all in one Docker image. See README.md for wh
   is plain static files in `site/games/<name>/` (no build step, ES modules).
 - `site/games/underpurr/js/`: the cat survival sandbox. All numbers are in `tuning.js` and all colours
   in `palette.js`; sprites are drawn in code (`art.js`), the backdrop in `background.js`; multiplayer is
-  `net.js` (connection) + `multiplayer.js` (sync); `main.js` glues it together.
+  `net.js` (connection) + `multiplayer.js` (sync); `touch.js` is the touch controls; `main.js` glues it together.
 - `server/relay.js`: the multiplayer relay (rooms with a code; no game logic). `STATIC_DIR` makes it
   serve the site too, for local development.
 - `tests/unit/`: Node tests of the game logic (`node --test`, no browser). `tests/e2e/`: browser tests
@@ -93,5 +93,6 @@ Don't edit `VERSION` or tag by hand. `npm run release:plan` shows what the next 
 - A save is the seed plus the player's edits, so a change to the world generator (`worldgen.js`,
   `BIOMES`) moves the land under old saves: bump `SAVE_VERSION` in `main.js` (older saves are then
   reset) and mark the commit as breaking (`[feat!]` with a `BREAKING CHANGE:` line).
-- Keep `README.md` (features and controls) and the in-game Controls text in `main.js` in step with
-  gameplay changes.
+- Keep `README.md` (features and controls) and the in-game Controls texts in `main.js` (`CONTROLS` and
+  `TOUCH_CONTROLS`) in step with gameplay changes. Every action needs a way to do it by touch, and tips
+  that name keys need a touch version (`hint`).

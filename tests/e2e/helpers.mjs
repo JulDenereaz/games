@@ -31,12 +31,25 @@ export async function player(browser, url) {
   return page;
 }
 
+// The same on a phone (touch screen, no mouse). game: false for a page that is not the game itself.
+export async function phone(browser, url, viewport = { width: 844, height: 340 }, game = true) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  page.touch = true;
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(e.message));
+  await page.goto(url);
+  if (game) await page.waitForFunction(() => window.underpurr?.world);
+  return page;
+}
+
 // From the title screen: pick a coat (1-6) and a name in the creator, then Start.
 export async function chooseCat(page, name, coat = 1) {
   await page.waitForSelector('#creator:not([hidden])');
   await page.fill('#cat-name', name);
-  await page.click(`#coats .coat:nth-child(${coat})`);
-  await page.click('#btn-start');
+  const press = (sel) => (page.touch ? page.tap(sel) : page.click(sel));      // (a mouse click turns the touch controls off)
+  await press(`#coats .coat:nth-child(${coat})`);
+  await press('#btn-start');
 }
 
 export async function hostGame(page, name = 'Hosty') {

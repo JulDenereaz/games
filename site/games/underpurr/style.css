@@ -5,9 +5,10 @@ html, body {
   background: var(--ui0, #2b1f22);
   font: bold 13px/1.35 "Trebuchet MS", "Segoe UI", sans-serif;
   color: var(--uiText, #fbe7c6);
-  user-select: none; -webkit-user-select: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; overscroll-behavior: none;
 }
-#game { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; outline: none; cursor: crosshair; }
+#game { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; image-rendering: pixelated; outline: none; cursor: crosshair; }
 img { image-rendering: pixelated; }
 
 /* pixel-style boxes: dark outline, inner light edge */
@@ -32,9 +33,10 @@ button:hover, button:focus-visible { background: var(--fur1); box-shadow: inset 
 button:active { transform: translateY(1px); }
 
 .overlay {
-  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-  background: rgba(42, 30, 36, 0.55);
+  position: fixed; inset: 0; display: flex; align-items: flex-start; justify-content: center;
+  background: rgba(42, 30, 36, 0.55); padding: 8px; overflow-y: auto;
 }
+.overlay > .box { margin: auto; }              /* centred, and scrolls when the screen is too short */
 .overlay[hidden], #panel[hidden], #held[hidden] { display: none; }
 
 .title-box { text-align: center; padding: 26px 34px; }
@@ -52,7 +54,7 @@ button:active { transform: translateY(1px); }
 
 /* choose your cat */
 .creator-box { text-align: center; }
-#coats { display: grid; grid-template-columns: repeat(3, 120px); gap: 8px; margin-bottom: 14px; }
+#coats { display: grid; justify-content: center; grid-template-columns: repeat(3, 120px); gap: 8px; margin-bottom: 14px; }
 .coat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 8px; }
 .coat img { width: 96px; height: 96px; }
 .coat span { font-size: 12px; }
@@ -88,17 +90,17 @@ button:active { transform: translateY(1px); }
 
 /* inventory + crafting */
 #panel { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(42, 30, 36, 0.35); }
-.panel-box { display: flex; gap: 18px; max-height: 92vh; max-width: 96vw; }
-.grid { display: grid; grid-template-columns: repeat(9, 40px); gap: 3px; }
+.panel-box { --slot: 40px; display: flex; gap: 18px; max-height: 92vh; max-height: 92dvh; max-width: 96vw; }
+.grid { display: grid; grid-template-columns: repeat(9, var(--slot)); gap: 3px; }
 .grid.hot { margin-top: 10px; padding-top: 10px; border-top: 2px dashed var(--ui2); }
 .slot {
-  width: 40px; height: 40px; position: relative;
+  width: var(--slot); height: var(--slot); position: relative;
   background: var(--ui0); border: 2px solid var(--ink); box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.3);
   display: flex; align-items: center; justify-content: center; cursor: pointer;
 }
 .slot:hover { background: var(--ui2); }
 .slot.sel { border-color: var(--cream); }
-.slot img { width: 32px; height: 32px; pointer-events: none; }
+.slot img { width: calc(var(--slot) - 8px); height: calc(var(--slot) - 8px); pointer-events: none; }
 .slot span, #held span {
   position: absolute; right: 2px; bottom: 0; font-size: 12px; color: var(--cream);
   text-shadow: 1px 1px 0 var(--ink), -1px 0 0 var(--ink); pointer-events: none;
@@ -127,12 +129,62 @@ button:active { transform: translateY(1px); }
 #held { position: fixed; pointer-events: none; width: 32px; height: 32px; transform: translate(-50%, -50%); z-index: 10; }
 #held img { width: 32px; height: 32px; }
 
-@media (max-width: 760px) {
-  .panel-box { flex-direction: column; overflow-y: auto; }
-  .grid { grid-template-columns: repeat(9, 32px); }
-  .slot { width: 32px; height: 32px; }
-  .slot img { width: 24px; height: 24px; }
-  .craft { width: auto; }
+/* small screens: upright, crafting goes below the satchel; sideways, both shrink */
+@media (max-width: 760px) and (orientation: portrait) {
+  .panel-box { --slot: min(40px, calc((96vw - 62px) / 9)); flex-direction: column; overflow-y: auto; }
+  .craft { width: auto; min-height: auto; }
+  #recipes { overflow-y: visible; }
+}
+@media (max-width: 860px) and (orientation: landscape), (max-height: 420px) {
+  .panel-box { --slot: min(38px, calc((96vw - 300px) / 9), calc((100dvh - 130px) / 4)); }
+  .panel-box .craft { width: auto; flex: 1 1 220px; min-width: 200px; }
+  .inv { overflow-y: auto; }
+  #wearing { max-width: calc(var(--slot) * 9 + 24px); }
+}
+@media (max-height: 480px) {
+  .title-box { padding: 12px 24px; }
+  .title-box h1 { font-size: 34px; margin-bottom: 4px; }
+  .tag { margin-bottom: 10px; }
+  #title-cat img { width: 80px; height: 80px; }
+  .creator-box { padding: 10px 14px; }
+  #coats { grid-template-columns: repeat(6, minmax(0, 92px)); gap: 5px; margin-bottom: 10px; }
+  .coat img { width: 64px; height: 64px; }
+  .name-row { margin-bottom: 10px; }
+  .menu-box { display: grid; grid-template-columns: 1fr 1fr; }
+  .menu-box h2, .menu-box p, #death .menu-box button { grid-column: 1 / -1; }
+}
+
+/* touch controls: shown while playing on a touch screen (js/touch.js); --px is one world pixel */
+body:not(.touch) .touch-only, .touch .keys-only { display: none; }
+.touch-only[hidden], #touch [hidden], #touch[hidden] { display: none; }
+.touch h2 .touch-only { float: right; margin: 0 0 6px; }
+.touch .inv h2 { display: flow-root; margin-bottom: 4px; }
+.touch input { font-size: 16px; }              /* smaller ones make iPhones zoom in */
+.touch .overlay button { min-height: 40px; }
+.touch #held { margin-top: -26px; }            /* above the finger */
+.touch #toast { white-space: normal; width: max-content; max-width: min(92vw, 460px); text-align: center; }
+.touch #room { top: calc(20px * var(--px)); left: 8px; transform: none; min-height: 32px; }
+#touch { position: fixed; inset: 0; pointer-events: none; touch-action: none; --low: 14px; }
+#touch > .top { position: absolute; right: 8px; top: calc(20px * var(--px)); display: flex; gap: 8px; }
+#touch button, #stick { pointer-events: auto; touch-action: none; }
+#touch button { opacity: 0.8; min-width: 44px; min-height: 44px; padding: 4px 10px; }
+#touch button:hover { background: var(--ui2); box-shadow: inset 0 2px 0 var(--ui3), inset 0 -2px 0 var(--ui1); }
+#touch button.down { opacity: 1; background: var(--fur1); box-shadow: inset 0 2px 0 var(--fur2), inset 0 -2px 0 var(--fur0); }
+#stick { position: absolute; left: 0; bottom: calc(var(--low) - 14px); width: 124px; height: 124px; }
+#ring, #knob { position: absolute; border-radius: 50%; border: 3px solid var(--ink); pointer-events: none; }
+#ring { inset: 14px; background: var(--ui1); opacity: 0.5; box-shadow: inset 0 0 0 2px var(--ui3); }
+#stick.run #ring { box-shadow: inset 0 0 0 3px var(--fur2); opacity: 0.75; }
+#knob { left: 40px; top: 40px; width: 44px; height: 44px; background: var(--ui3); opacity: 0.85; }
+.paws { position: absolute; right: 14px; bottom: var(--low); width: 152px; height: 140px; }
+.paws > button { position: absolute; border-radius: 50%; }
+.paws > [data-do=pounce] { right: 0; bottom: 0; width: 82px; height: 82px; }
+.paws > [data-do=paw] { right: 90px; bottom: 26px; width: 62px; height: 62px; }
+.paws > .now { position: absolute; right: 0; bottom: 94px; display: flex; gap: 8px; }
+@media (orientation: landscape) and (max-width: 900px) { .touch #toast { max-width: calc(100vw - 340px); } }
+@media (max-width: 460px) { #dialog-body td:first-child { white-space: normal; } }
+@media (orientation: portrait) {               /* above the hotbar, which takes the whole width */
+  #touch { --low: calc(24px * var(--px) + 16px); }
+  .touch #itemname { bottom: calc(24px * var(--px) + 170px); }
 }
 
 /* multiplayer */
