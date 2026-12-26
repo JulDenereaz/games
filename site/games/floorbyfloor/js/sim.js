@@ -1,9 +1,12 @@
 // The whole game state (plain data) and what the player can do to it. No page, no drawing:
 // this also runs in Node for the tests.
-import { START, STEP, DAY_LENGTH, START_HOUR, BUILD, FLOOR } from './tuning.js';
+import { START, STEP, DAY_LENGTH, START_HOUR, BUILD, FLOOR, LIFT } from './tuning.js';
 import { ITEMS } from './rooms.js';
 import { Tower, levelName } from './tower.js';
 import { Site } from './build.js';
+import { Routes } from './routes.js';
+import { Elevators } from './elevators.js';
+import { People } from './people.js';
 
 export class Sim {
   constructor({ seed = 1, cash = START.cash } = {}) {
@@ -12,9 +15,13 @@ export class Sim {
       tower: { sections: [], items: [], nextId: 1 },
       jobs: [], builders: [], nextBuilder: 1,
       hoist: { x: 0, level: 0, dir: 1, dwell: 0 },
+      cars: [], nextCar: 1, people: [], nextPerson: 1, random: seed,
     };
     this.tower = new Tower(this.state.tower);
     this.site = new Site(this);
+    this.routes = new Routes(this.tower);
+    this.elevators = new Elevators(this);
+    this.people = new People(this);
     this.events = [];               // what just happened, for the effects and sounds
     this.acc = 0;
     this.tower.add({ kind: 'section', level: 0, x0: START.ground[0], x1: START.ground[1] }, true);
@@ -24,6 +31,14 @@ export class Sim {
   }
 
   emit(type, data = {}) { if (this.events.length < 400) this.events.push({ type, ...data }); }
+
+  // Random numbers that are part of the saved state, so the same start always plays out the same.
+  random() {
+    let t = (this.state.random = (this.state.random + 0x6d2b79f5) | 0);
+    t = Math.imul(t ^ (t >>> 15), 1 | t);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
 
   get day() { return Math.floor(this.state.time / DAY_LENGTH) + 1; }
   get hour() { return ((this.state.time % DAY_LENGTH) / DAY_LENGTH) * 24; }
@@ -36,6 +51,8 @@ export class Sim {
   step(dt) {
     this.state.time += dt;
     this.site.step(dt);
+    this.elevators.step(dt);
+    this.people.step(dt);
   }
 
   // ---- what the player does ----
@@ -73,6 +90,20 @@ export class Sim {
     if (!e || !e.built || ITEMS[e.type].fixed) return false;
     this.tower.remove(id);
     this.emit('demolished', { entity: e });
+    return true;
+  }
+  // One more car for the elevator shaft at this spot.
+  carProblem(level, x) {
+    const s = this.routes.shaftAt(level, x);
+    if (!s) return 'Point at a finished elevator';
+    if (this.elevators.carsOf(s).length >= LIFT.maxCars) return `No more than ${LIFT.maxCars} cars in a shaft`;
+    return this.state.cash < LIFT.carCost ? 'Not enough money' : null;
+  }
+  addCar(level, x) {
+    if (this.carProblem(level, x)) return false;
+    this.state.cash -= LIFT.carCost;
+    this.elevators.add(this.routes.shaftAt(level, x), level);
+    this.emit('car', { level, x, cost: LIFT.carCost });
     return true;
   }
   hire() {

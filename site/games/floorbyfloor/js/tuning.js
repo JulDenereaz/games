@@ -38,6 +38,23 @@ export const BUILD = {
 
 export const HOIST = { speed: 3.2, dwell: 0.35, capacity: 4, gap: 1.5, slide: 6 };
 
+export const PEOPLE = {
+  max: 600,
+  walk: 3.2,                              // cells per second
+  stairs: 3,                              // seconds per floor on foot
+  maxStairs: 4,                           // floors they accept on foot in one go
+  street: 16,                             // cells from the building where they come into view
+  arriveEvery: 0.5,                       // seconds between chances for a room to get a visitor
+  patience: 26,                           // seconds in front of an elevator before giving up
+  retry: 2, lost: 30,                     // no way out: try again every …, gone after …
+  queueGap: 0.42,                         // cells between people waiting
+  looks: 14,
+};
+// How people weigh a route, in seconds.
+export const ROUTE = { stairs: 4, tired: 2, lift: 9, liftFloor: 0.4 };
+
+export const LIFT = { speed: 3.2, dwell: 0.45, board: 0.08, capacity: 8, maxCars: 4, carCost: 4000 };
+
 export const VIEW = {
   minScale: 1, maxScale: 6, cellsAcross: 40,
   panSpeed: 420,                          // px per second with the keys (world px)
