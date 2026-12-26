@@ -160,6 +160,7 @@ test('everything fits on phones, upright and sideways', async () => {
     list.forEach(([n, a], i) => list.slice(i + 1).forEach(([m, b]) =>
       assert.ok(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], `${at}: ${n} and ${m} do not overlap`)));
     await p.tap('[data-do=inventory]');
+    await p.waitForSelector('#inv-hot .slot', { state: 'visible' });      // it opens on the next frame
     const panel = await p.evaluate(() => { const b = document.querySelector('.panel-box'), i = document.querySelector('.inv'); return [b.scrollWidth - b.clientWidth, i.scrollWidth - i.clientWidth]; });
     assert.ok(panel.every((o) => o <= 0), `${at}: the satchel fits across (${panel})`);
     await p.context().close();
