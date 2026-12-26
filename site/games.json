@@ -42,6 +42,7 @@
     "path": "games/underpurr/",
     "icon": "games/underpurr/icon.svg",
     "accent": "#e6934a",
-    "aspect": 1.6
+    "aspect": 1.6,
+    "fillPhone": true
   }
 ]

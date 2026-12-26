@@ -166,6 +166,19 @@ export const DIG = {
 
 export const AUTOSAVE_EVERY = 30;
 
+// Touch screens (see touch.js)
+export const TOUCH = {
+  stickR: 48,                       // radius of the stick's ring (screen px, like #stick in style.css)
+  dead: 0.25,                       // no movement within this part of the ring
+  runAt: 1.2,                       // pushed this far past the ring: run
+  sideways: 0.38, upright: 0.55,    // how much of a push must be sideways / up or down to count
+  leapAhead: 3 * TS,                // the Pounce button aims this far ahead of the cat…
+  leapDrag: 2,                      // …plus this many world px per screen px the thumb drags
+  nearCritter: 14,                  // a touch this close to a critter swipes instead of placing a block
+  slotSize: 30,                     // hotbar slots are at least about this big (screen px)…
+  minView: 230,                     // …as long as this many world px still fit across
+};
+
 // Q: interact with things nearby
 export const INTERACT = {
   reach: 2 * TS,                    // how close the cat must be (centre to centre)

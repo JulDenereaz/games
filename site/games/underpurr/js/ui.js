@@ -31,7 +31,11 @@ export class UI {
     this.panelOpen = false;
     this.toastT = null;
     $('panel').addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('mousemove', (e) => { const h = $('held'); h.style.left = e.clientX + 'px'; h.style.top = e.clientY + 'px'; });
+    const follow = (e) => { const h = $('held'); h.style.left = e.clientX + 'px'; h.style.top = e.clientY + 'px'; };
+    addEventListener('pointermove', follow);
+    addEventListener('pointerdown', follow, true);
+    $('btn-close').addEventListener('click', () => this.closeInventory());
+    $('btn-drop').addEventListener('click', () => this.dropOne());
     $('panel').addEventListener('mousedown', (e) => { if (e.target.id === 'panel') this.closeInventory(); });
   }
 
@@ -56,6 +60,10 @@ export class UI {
       const f = Math.max(0, Math.min(2, s.hp - i * 2));
       sprite(v, 'heart' + f, 5 + i * 10, 5 + (hurt && i % 2 ? 1 : 0));
     }
+    // (on a narrow screen the drop and the snowflake go below the hearts instead of beside them)
+    const narrow = w < 244;
+    v.save();
+    if (narrow) v.translate(-98, 17);
     // wet fur: a water drop beside the hearts, emptying as the cat dries
     const wet = this.g.cat?.wet || 0;
     if (wet > 0.02) {
@@ -79,6 +87,7 @@ export class UI {
         if (ch !== '.') { v.fillStyle = ch === 'o' ? P.snow1 : P.snow3; v.fillRect(x + 3 + i, 4 + j * 2, 1, 2); }
       }
     }
+    v.restore();
     // hunger (top-right)
     const low = s.hunger < 4 && Math.floor(performance.now() / 300) % 2;
     for (let i = 0; i < SURVIVAL.maxHunger / 2; i++) {
@@ -156,8 +165,29 @@ export class UI {
       el.innerHTML = `<img src="${icon(s.id)}" alt="">${s.n > 1 ? `<span>${s.n}</span>` : ''}`;
       el.title = item(s.id).name;
     }
-    el.addEventListener('mousedown', (e) => { e.preventDefault(); this.clickSlot(i, e.button === 2); });
+    // mouse: left takes or puts, right splits. Touch: a tap, or a long press to split (the panel can
+    // still be scrolled by dragging on the slots).
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') { e.preventDefault(); this.clickSlot(i, e.button === 2); return; }
+      clearTimeout(this.pressT);
+      this.pressT = setTimeout(() => { this.pressT = null; this.clickSlot(i, true); }, 400);
+    });
+    el.addEventListener('pointercancel', () => { clearTimeout(this.pressT); this.pressT = null; });
+    el.addEventListener('click', () => {
+      if (!this.pressT) return;                    // the mouse, or a long press that already split
+      clearTimeout(this.pressT); this.pressT = null;
+      this.clickSlot(i, false);
+    });
     return el;
+  }
+
+  // The Drop button (touch): one of what is in hand, or of the selected item.
+  dropOne() {
+    const h = this.held;
+    if (!h) { this.g.dropSelected(); return; }
+    this.g.throwItem(h.id);
+    if (!--h.n) this.held = null;
+    this.renderPanel();
   }
 
   clickSlot(i, right) {
@@ -226,7 +256,8 @@ export class UI {
         bar.appendChild(b);
       }
       $('dialog').hidden = false;
-      bar.lastChild?.focus();
+      bar.lastChild?.focus({ preventScroll: true });
+      $('dialog').scrollTop = 0;
     });
   }
 }

@@ -1,4 +1,4 @@
-// Keyboard and mouse state. "pressed" edges stay set until the next fixed step reads them.
+// Keyboard and mouse state (touch.js presses the same actions). "pressed" edges stay set until the next fixed step reads them.
 const KEYMAP = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
@@ -21,10 +21,9 @@ export class Input {
       const a = KEYMAP[e.code];
       if (!a) return;
       if (e.code === 'Tab' || e.code === 'Space' || e.code === 'F3' || e.code.startsWith('Arrow')) e.preventDefault();
-      if (!this.down.has(a)) this.edges.add(a);
-      this.down.add(a);
+      this.press(a);
     });
-    addEventListener('keyup', (e) => { const a = KEYMAP[e.code]; if (a) this.down.delete(a); });
+    addEventListener('keyup', (e) => { const a = KEYMAP[e.code]; if (a) this.release(a); });
     addEventListener('blur', () => { this.down.clear(); this.mouse.left = this.mouse.right = false; });
 
     canvas.addEventListener('mousemove', (e) => { this.mouse.x = e.offsetX; this.mouse.y = e.offsetY; this.mouse.moved = true; });
@@ -41,6 +40,9 @@ export class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.wheel += Math.sign(e.deltaY); }, { passive: false });
   }
+  press(a) { if (!this.down.has(a)) this.edges.add(a); this.down.add(a); }
+  release(a) { this.down.delete(a); }
+  tap(a) { this.edges.add(a); }
   held(a) { return this.enabled && this.down.has(a); }
   pressed(a) { return this.enabled && this.edges.has(a); }
   // Menu keys work even while gameplay input is disabled.

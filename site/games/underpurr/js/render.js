@@ -1,6 +1,6 @@
 // Draws the world into a small low-resolution canvas, then scales it up by a whole number so
 // every pixel stays crisp.
-import { TS, CAT, REACH, LIGHT, INTERACT, BACKDROP, SHADOW } from './tuning.js';
+import { TS, CAT, REACH, LIGHT, INTERACT, BACKDROP, SHADOW, TOUCH } from './tuning.js';
 import { B, W, BLOCKS } from './blocks.js';
 import { atlas, sprite, catSprite, variantName, itemSpriteName } from './art.js';
 import { item } from './items.js';
@@ -55,6 +55,7 @@ export class Renderer {
     this.backdrop = new Backdrop();
     this.scale = 3;
     this.dpr = 1;
+    this.touch = false;      // touch screens get a bigger picture, so the hotbar can be tapped
     this.resize();
     addEventListener('resize', () => this.resize());
   }
@@ -65,6 +66,8 @@ export class Renderer {
     const dw = Math.round(cw * dpr), dh = Math.round(ch * dpr);
     // whole-number scale that shows about 30 tiles across (and at least ~12 tiles down)
     this.scale = Math.max(1, Math.min(Math.round(dw / 480), Math.floor(dh / 190)));
+    if (this.touch) this.scale = Math.max(this.scale, Math.min(Math.ceil((TOUCH.slotSize * dpr) / 20), Math.floor(dw / TOUCH.minView)));
+    document.documentElement.style.setProperty('--px', this.scale / dpr);   // one world px, in screen px
     this.canvas.width = dw; this.canvas.height = dh;
     this.view.width = Math.ceil(dw / this.scale); this.view.height = Math.ceil(dh / this.scale);
     this.ctx.imageSmoothingEnabled = false;
