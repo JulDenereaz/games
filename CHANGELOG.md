@@ -2,6 +2,22 @@
 
 All notable changes, newest first. Written by scripts/release.mjs from the commit messages.
 
+## v2.1.0 (2026-12-26)
+
+### Features
+
+- **underpurr:** play on phones and tablets with touch controls (7e9c008)
+- **home:** give Underpurr the whole screen on phones (7e9c008)
+- **floorbyfloor:** plan floors and rooms, and builders who raise them (7e9c008)
+- **floorbyfloor:** a pixel-art city, a building site and a build menu (7e9c008)
+- **floorbyfloor:** each builder takes the next job in the queue (7e9c008)
+- **floorbyfloor:** people who take the stairs and wait for elevators (7e9c008)
+- **floorbyfloor:** see people at their desks, in the cars and asleep (7e9c008)
+
+### Bug fixes
+
+- **underpurr:** show the whole satchel on phones held sideways (7e9c008)
+
 ## v2.0.0 (2026-12-21)
 
 ### Breaking changes
