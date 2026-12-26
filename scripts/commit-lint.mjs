@@ -5,7 +5,7 @@
 //   node scripts/commit-lint.mjs --message "<text>"
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { check, TYPES } from './commits.mjs';
+import { check, unsquash, TYPES } from './commits.mjs';
 
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' });
 const args = process.argv.slice(2);
@@ -18,7 +18,7 @@ if (args[0] === '--range') {
   const range = zero ? [`${to}~1..${to}`] : [`${from}..${to}`];
   if (zero && git('rev-list', '--count', to).trim() === '1') range[0] = to;
   const out = git('log', '--format=%H%x1f%B%x1e', ...range);
-  messages = out.split('\x1e').map((s) => s.trim()).filter(Boolean).map((s) => { const [sha, body] = s.split('\x1f'); return { sha: sha.slice(0, 7), body }; });
+  messages = out.split('\x1e').map((s) => s.trim()).filter(Boolean).map((s) => { const [sha, body] = s.split('\x1f'); return unsquash(body).map((b) => ({ sha: sha.slice(0, 7), body: b })); }).flat();
 } else if (args[0] === '--message') {
   messages = [{ sha: 'message', body: args[1] || '' }];
 } else if (args[0]) {
