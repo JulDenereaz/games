@@ -7,14 +7,14 @@ import { chromium } from 'playwright';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
-export async function startServer() {
+export async function startServer(game = 'underpurr') {
   const port = 20000 + Math.floor(Math.random() * 20000);
   const proc = spawn(process.execPath, ['server/relay.js'], { cwd: ROOT, env: { ...process.env, PORT: String(port), STATIC_DIR: 'site' }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((resolve, reject) => {
     proc.stdout.on('data', (d) => { if (String(d).includes('relay listening')) resolve(); });
     proc.on('exit', (c) => reject(new Error('relay exited with ' + c)));
   });
-  return { url: `http://127.0.0.1:${port}/games/underpurr/index.html`, stop: () => proc.kill() };
+  return { url: `http://127.0.0.1:${port}/games/${game}/index.html`, stop: () => proc.kill() };
 }
 
 export const launch = () => chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined });
