@@ -50,3 +50,20 @@ test('stack floors with clicks, fill them, and watch the builders finish', async
   await until(p, () => document.querySelector('#queue').hidden);
   assert.deepEqual(p.errors, []);
 });
+
+test('people come in, ride the elevator to their room, and a second car can be added', async () => {
+  const p = await open('?cash=200000');
+  await p.evaluate(() => {
+    const t = floorbyfloor.sim.tower, item = (type, level, x) => t.add({ kind: 'item', type, level, x }, true);
+    for (let l = 1; l <= 6; l++) t.add({ kind: 'section', level: l, x0: 12, x1: 28 }, true);
+    for (let l = 0; l <= 6; l++) { item('elevator', l, 15); if (l < 6) item('stairs', l, 12); if (l) item('officeL', l, 18); }
+  });
+  await p.click('#speeds [data-speed="4"]');
+  await until(p, () => floorbyfloor.sim.state.people.some((q) => q.state === 'ride'), null, 15000);
+  await p.click('[data-tool=car]');
+  await drag(p, [15, 1], [15, 1]);
+  assert.equal(await p.evaluate(() => floorbyfloor.sim.state.cars.length), 2);
+  await until(p, () => floorbyfloor.sim.state.people.some((q) => q.state === 'inside'), null, 15000);
+  assert.ok(+(await p.textContent('#people')) > 0);
+  assert.deepEqual(p.errors, []);
+});
