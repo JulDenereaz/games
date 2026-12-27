@@ -22,6 +22,7 @@
     <div class="box"><span class="dim">Height</span> <b id="height"></b></div>
     <div class="box"><span class="dim">People</span> <b id="people"></b></div>
     <div class="box"><span class="dim">Builders</span> <b id="builders"></b> <button id="btn-hire">Hire</button> <button id="btn-dismiss">Let go</button></div>
+    <div class="box"><button id="btn-new">New tower</button></div>
   </div>
 
   <aside id="queue" class="box" hidden>
@@ -58,11 +59,19 @@
     </div>
   </section>
 
-  <div id="over" hidden>
+  <div id="over" class="modal" hidden>
     <div class="box" role="alertdialog" aria-labelledby="over-title">
       <h2 id="over-title">Bankrupt</h2>
       <p id="over-text"></p>
       <button id="btn-again">Start a new tower</button>
+    </div>
+  </div>
+
+  <div id="fresh" class="modal" hidden>
+    <div class="box" role="alertdialog" aria-labelledby="fresh-title">
+      <h2 id="fresh-title">Start a new tower?</h2>
+      <p>This tower will be gone for good.</p>
+      <button id="btn-keep">Keep this one</button> <button id="btn-fresh">Start a new one</button>
     </div>
   </div>
 

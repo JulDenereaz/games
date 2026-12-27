@@ -82,7 +82,6 @@ export class Finance {
     this.line = new Chart($('chart-cash'), 'line', [{ name: 'Cash', color: P.chartIn }]);
     $('btn-money').onclick = () => this.toggle();
     $('money-close').onclick = () => this.toggle(false);
-    $('btn-again').onclick = () => location.reload();
     for (const b of $('money-tabs').children) b.onclick = () => this.show(b.dataset.tab);
     for (const r of RANGES) {
       const b = el('button', '', r.name);

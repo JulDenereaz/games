@@ -10,13 +10,14 @@ import { People } from './people.js';
 import { Economy } from './economy.js';
 
 export class Sim {
-  constructor({ seed = 1, cash = START.cash } = {}) {
-    this.state = {
+  // saved: the state of an earlier game, to go on with it.
+  constructor({ seed = 1, cash = START.cash, saved = null } = {}) {
+    this.state = saved || {
       seed, cash, time: (START_HOUR / 24) * DAY_LENGTH, best: 0,
       tower: { sections: [], items: [], nextId: 1 },
       jobs: [], builders: [], nextBuilder: 1,
       hoist: { x: 0, level: 0, dir: 1, dwell: 0 },
-      cars: [], nextCar: 1, people: [], nextPerson: 1, random: seed,
+      cars: [], nextCar: 1, people: [], nextPerson: 1, arrivalsIn: 0, random: seed,
       money: Economy.start(),
     };
     this.tower = new Tower(this.state.tower);
@@ -27,6 +28,7 @@ export class Sim {
     this.economy = new Economy(this);
     this.events = [];               // what just happened, for the effects and sounds
     this.acc = 0;
+    if (saved) return;
     this.tower.add({ kind: 'section', level: 0, x0: START.ground[0], x1: START.ground[1] }, true);
     this.tower.add({ kind: 'item', type: 'entrance', level: 0, x: START.entrance }, true);
     this.state.hoist.x = this.site.hoistX();

@@ -11,10 +11,13 @@ export const levelName = (l) => (l === 0 ? 'ground floor' : l > 0 ? `floor ${l}`
 export class Tower {
   constructor(data = { sections: [], items: [], nextId: 1 }) {
     this.data = data;
-    this.revision = 0;              // goes up with every change
+    data.revision ??= 0;
   }
   get sections() { return this.data.sections; }
   get items() { return this.data.items; }
+  // Goes up with every change. People remember the one they planned their way with, so it is saved too.
+  get revision() { return this.data.revision; }
+  set revision(n) { this.data.revision = n; }
 
   // The cells a floor spans ({ x0, x1 }), or null. builtOnly: leave blueprints out.
   extent(level, builtOnly = false) {

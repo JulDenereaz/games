@@ -99,3 +99,44 @@ test('bankruptcy ends the game, and a new tower can be started', async () => {
   await p.waitForFunction(() => window.floorbyfloor?.sim.day === 1 && document.querySelector('#over').hidden);
   assert.deepEqual(p.errors, []);
 });
+
+test('the tower is there again after a reload, until a new one is started', async () => {
+  const p = await open();
+  await p.evaluate(() => { const g = floorbyfloor; g.sim.place({ kind: 'section', level: 1, x0: 12, x1: 28 }); g.sim.economy.borrow('small'); for (let i = 0; i < 30 * 240; i++) g.sim.step(1 / 30); });
+  const seed = await p.evaluate(() => floorbyfloor.sim.state.seed);
+  const reload = async (act) => { await act(); await p.waitForFunction(() => window.floorbyfloor?.renderer.cam); };
+  await reload(() => p.reload());
+  assert.deepEqual(await p.evaluate(() => { const s = floorbyfloor.sim; return [s.state.seed, s.day, s.tower.top(true), s.state.money.loans.length]; }), [seed, 2, 1, 1]);
+
+  // a trial with ?cash neither shows nor touches the saved tower
+  await p.goto(server.url + '?cash=500');
+  await p.waitForFunction(() => window.floorbyfloor?.renderer.cam);
+  assert.equal(await p.evaluate(() => floorbyfloor.sim.tower.top()), 0);
+  await p.goto(server.url);
+  await p.waitForFunction(() => window.floorbyfloor?.renderer.cam);
+  assert.equal(await p.evaluate(() => floorbyfloor.sim.state.seed), seed);
+
+  await p.click('#btn-new');
+  await p.click('#btn-keep');
+  assert.ok(await p.isHidden('#fresh'));
+  await p.click('#btn-new');
+  await Promise.all([p.waitForEvent('load'), p.click('#btn-fresh')]);
+  await p.waitForFunction(() => window.floorbyfloor?.renderer.cam);
+  assert.deepEqual(await p.evaluate(() => [floorbyfloor.sim.day, floorbyfloor.sim.tower.top()]), [1, 0]);
+  assert.deepEqual(p.errors, []);
+});
+
+test('leaving for the game list saves too', async () => {
+  const page = await (await browser.newContext({ viewport: { width: 1200, height: 800 } })).newPage();
+  const list = server.url.replace(/games\/floorbyfloor.*/, '');
+  const game = async () => {
+    await page.waitForFunction(() => document.querySelector('iframe')?.contentWindow.floorbyfloor?.renderer.cam);
+    return page.frames().find((f) => f.parentFrame());
+  };
+  await page.goto(`${list}#/floorbyfloor`);
+  await (await game()).evaluate(() => floorbyfloor.sim.place({ kind: 'section', level: 1, x0: 12, x1: 28 }));
+  await page.evaluate(() => { location.hash = '#/'; });
+  await page.waitForFunction(() => !document.querySelector('iframe'));
+  await page.evaluate(() => { location.hash = '#/floorbyfloor'; });
+  assert.equal(await (await game()).evaluate(() => floorbyfloor.sim.tower.top()), 1);
+});

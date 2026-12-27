@@ -83,7 +83,8 @@ open one pull request, merge it, done. Details in [CLAUDE.md](CLAUDE.md).
 
 ## Floor by Floor
 
-A 2D pixel-art skyscraper builder. Progress is not saved yet: closing or reloading the page starts a new tower.
+A 2D pixel-art skyscraper builder. The tower is saved in the browser, every few
+seconds and when you leave; nothing happens in it while the game is closed.
 
 - Plan floors (up, or down as basements), stairs, elevators and rooms; builders carry out the queue. Every floor
   needs stairs down to the street before anyone comes, and people walk at most four floors without an elevator

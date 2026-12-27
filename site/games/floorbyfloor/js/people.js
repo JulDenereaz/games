@@ -9,7 +9,7 @@ import { carMiddle } from './elevators.js';
 const HOUR = DAY_LENGTH / 24;
 
 export class People {
-  constructor(sim) { this.sim = sim; this.next = 0; }
+  constructor(sim) { this.sim = sim; }
   get list() { return this.sim.state.people; }
 
   // How many people each room has, on their way or inside.
@@ -33,9 +33,10 @@ export class People {
   }
 
   arrivals(dt) {
-    this.next -= dt;
-    if (this.next > 0) return;
-    this.next += PEOPLE.arriveEvery;
+    const s = this.sim.state;
+    s.arrivalsIn -= dt;
+    if (s.arrivalsIn > 0) return;
+    s.arrivalsIn += PEOPLE.arriveEvery;
     const { tower, routes, hour } = this.sim, loads = this.loads();
     for (const room of tower.items) {
       const def = ITEMS[room.type];

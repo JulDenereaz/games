@@ -69,6 +69,8 @@ export const BANKRUPT_NIGHTS = 3;         // midnights in a row below zero
 export const MONTH = 30;                  // days, in the graphs
 export const HISTORY_DAYS = 360;
 
+export const SAVE_EVERY = 10;             // real seconds
+
 export const VIEW = {
   minScale: 1, maxScale: 6, cellsAcross: 40,
   panSpeed: 420,                          // px per second with the keys (world px)

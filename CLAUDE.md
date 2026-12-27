@@ -13,6 +13,8 @@ relay for Underpurr's multiplayer, all in one Docker image. See README.md for wh
 - `site/games/floorbyfloor/js/`: the skyscraper builder. `sim.js` owns the state and, with everything it imports
   (`tower.js`, `build.js`, `people.js`, `economy.js`, …), never touches the page, so it runs in Node for the tests;
   `render.js`, `ui.js` and `finance.js` only read it. Numbers are in `tuning.js` and `rooms.js`, colours in `palette.js`.
+  Everything the game must remember is plain data in `sim.state`: `save.js` stores it as it is. When a change
+  breaks older saves, bump its `SAVE_VERSION` and mark the commit as breaking.
   Money only moves through `economy.book()`, so the statement always adds up.
 - `server/relay.js`: the multiplayer relay (rooms with a code; no game logic). `STATIC_DIR` makes it
   serve the site too, for local development.
