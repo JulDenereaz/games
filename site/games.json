@@ -44,5 +44,20 @@
     "accent": "#e6934a",
     "aspect": 1.6,
     "fillPhone": true
+  },
+  {
+    "id": "floorbyfloor",
+    "name": "Floor by Floor",
+    "category": "Management",
+    "description": "Raise a skyscraper floor by floor, fill it with hotel rooms, offices and shops, and keep the bank happy.",
+    "tags": [
+      "Building",
+      "Economy",
+      "Pixel art"
+    ],
+    "path": "games/floorbyfloor/",
+    "icon": "games/floorbyfloor/icon.svg",
+    "accent": "#d9704a",
+    "aspect": 1.6
   }
 ]
