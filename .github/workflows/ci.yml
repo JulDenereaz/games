@@ -1,7 +1,9 @@
 name: CI
 
 # Every pull request and every push to main: check the commit messages, run the unit, relay and
-# browser tests, then build the Docker image (pushed as `latest` from main only).
+# browser tests, then build the Docker image (pushed from main only).
+# On main, feat/fix/perf commits since the last tag are released once the tests pass: the release job
+# commits VERSION and CHANGELOG.md, tags vX.Y.Z and makes the GitHub release (see CLAUDE.md).
 on:
   push:
     branches: [main]
@@ -65,13 +67,62 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
 
+  release:
+    name: Release
+    needs: [test, e2e]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The push below is made with GITHUB_TOKEN, which never starts another workflow run.
+      - name: Commit, tag and publish the next version, if there is one
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # main may have moved on: then the run for the newer push releases everything. Its own release
+          # commit on top means this job is being run again, and only has to finish what is missing.
+          if [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ]; then
+            next=$(node scripts/release.mjs plan | node -p "JSON.parse(require('fs').readFileSync(0)).next || ''")
+            if [ -z "$next" ]; then echo "Nothing to release"; exit 0; fi
+            v="v$next"
+            node scripts/release.mjs prepare
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add VERSION CHANGELOG.md
+            git commit -m "[release] $v"
+            git tag "$v"
+            git push --atomic origin HEAD:main "refs/tags/$v"
+          elif [ "$(git rev-parse HEAD^)" = "$GITHUB_SHA" ] && git log -1 --format=%s | grep -q '^\[release\] v'; then
+            v="v$(tr -d '[:space:]' < VERSION)"
+          else
+            echo "main has moved on: the newer run takes care of the release"; exit 0
+          fi
+          if ! gh release view "$v" >/dev/null 2>&1; then
+            node scripts/release.mjs notes "$v" > notes.md
+            gh release create "$v" --title "$v" --notes-file notes.md --verify-tag
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
   docker:
     name: Docker image
-    needs: [test, e2e]
+    needs: [test, e2e, release]
+    if: ${{ !failure() && !cancelled() }}        # also when there was no release (pull requests)
     uses: ./.github/workflows/docker.yml
     permissions:
       contents: read
       packages: write
     with:
-      version: ${{ github.sha }}
+      version: ${{ needs.release.outputs.version || github.sha }}
+      release: ${{ needs.release.outputs.version != '' }}
       push: ${{ github.event_name == 'push' }}

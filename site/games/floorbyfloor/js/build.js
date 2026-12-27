@@ -33,6 +33,13 @@ export class Site {
     this.dirty = true;
   }
 
+  // One builder fewer, an idle one if there is any.
+  removeBuilder() {
+    const idle = this.builders.findLastIndex((b) => !b.job);
+    this.builders.splice(idle < 0 ? this.builders.length - 1 : idle, 1);
+    this.dirty = true;
+  }
+
   add(entity, cost, work) { this.jobs.push({ id: entity.id, cost, work, done: 0 }); this.dirty = true; }
   drop(id) {
     const i = this.jobs.findIndex((j) => j.id === id);

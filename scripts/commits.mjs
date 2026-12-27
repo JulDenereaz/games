@@ -17,7 +17,7 @@ export const TYPES = {
   ci: null,                  // GitHub workflows, scripts for them
   chore: null,               // anything else that ships nothing
   revert: null,              // undo an earlier commit
-  release: null,             // the release commit itself (made by the release workflow)
+  release: null,             // the release commit itself (made by CI)
 };
 
 export const HEADER = /^\[([a-z]+)(!)?\] (?:([a-z0-9][a-z0-9-]*): )?(\S.*)$/;

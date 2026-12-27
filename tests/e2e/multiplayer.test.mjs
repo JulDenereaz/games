@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, launch, player, hostGame, joinGame, sleep, until } from './helpers.mjs';
+import { startServer, launch, player, hostGame, joinGame, sleep, until, flatGround } from './helpers.mjs';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await launch(); });
@@ -12,6 +12,7 @@ test('host a world, join it with the code, and play together', async () => {
   const host = await player(browser, server.url);
   const code = await hostGame(host);
   assert.match(code, /^PURR-[A-Z2-9]{4}$/);
+  await flatGround(host, 8, 16);
 
   const guest = await player(browser, server.url);
   await joinGame(guest, code.slice(5).toLowerCase());       // lower case, no prefix: still works

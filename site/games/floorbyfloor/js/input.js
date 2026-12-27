@@ -44,11 +44,13 @@ export class Input {
 
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (game.menu.open) { if (e.code === 'Escape' && !e.repeat) game.menu.back(); return; }
       if (PAN_KEYS[e.code]) { this.down.add(e.code); e.preventDefault(); }
       if (e.repeat) return;
       if (e.code === 'Space') { e.preventDefault(); game.togglePause(); }
       else if (/^(Digit|Numpad)[123]$/.test(e.code)) game.setSpeed([0, 1, 2, 4][+e.code.slice(-1)]);
-      else if (e.code === 'Escape') { if (this.drag) this.drag = null; else game.setTool(null); }
+      else if (e.code === 'Escape') { if (this.drag) this.drag = null; else if (game.finance.open) game.finance.toggle(false); else if (game.tool) game.setTool(null); else game.openMenu(); }
+      else if (e.code === 'KeyE') game.finance.toggle();
       else if (e.code === 'KeyF') game.setTool('floor');
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));

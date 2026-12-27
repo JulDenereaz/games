@@ -7,7 +7,7 @@
 //
 // feat → minor, fix / perf → patch, a breaking change → major. Other types are not released on
 // their own (they ride along with the next release). The first release is 1.0.0.
-// Used by .github/workflows/release.yml.
+// Used by the release job in .github/workflows/ci.yml.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

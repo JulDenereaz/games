@@ -9,7 +9,7 @@ import { carMiddle } from './elevators.js';
 const HOUR = DAY_LENGTH / 24;
 
 export class People {
-  constructor(sim) { this.sim = sim; this.next = 0; }
+  constructor(sim) { this.sim = sim; }
   get list() { return this.sim.state.people; }
 
   // How many people each room has, on their way or inside.
@@ -33,9 +33,10 @@ export class People {
   }
 
   arrivals(dt) {
-    this.next -= dt;
-    if (this.next > 0) return;
-    this.next += PEOPLE.arriveEvery;
+    const s = this.sim.state;
+    s.arrivalsIn -= dt;
+    if (s.arrivalsIn > 0) return;
+    s.arrivalsIn += PEOPLE.arriveEvery;
     const { tower, routes, hour } = this.sim, loads = this.loads();
     for (const room of tower.items) {
       const def = ITEMS[room.type];
@@ -160,6 +161,7 @@ export class People {
     const r = this.sim.tower.find(p.room), def = ITEMS[r.type], { time } = this.sim.state, rnd = this.sim.random();
     p.state = 'inside'; p.angry = false;
     p.face = def.spots[p.spot][1];
+    this.sim.economy.visit(r, 'in', p);
     if (def.stay) p.leave = time + def.stay[0] + rnd * (def.stay[1] - def.stay[0]);
     else {
       const at = def.leave[0] + rnd * (def.leave[1] - def.leave[0]);
@@ -167,6 +169,9 @@ export class People {
     }
   }
   stepInside(p) {
-    if (!this.sim.tower.find(p.room) || this.sim.state.time >= p.leave) this.goHome(p);
+    const r = this.sim.tower.find(p.room);
+    if (r && this.sim.state.time < p.leave) return;
+    if (r) this.sim.economy.visit(r, 'out', p);
+    this.goHome(p);
   }
 }

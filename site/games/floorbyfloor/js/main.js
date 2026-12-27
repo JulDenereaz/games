@@ -1,20 +1,27 @@
 // Glue: the loop, the chosen tool and what it would build, and the player's actions.
 import { applyCssVars } from './palette.js';
-import { CELL, FLOOR_H, START, LIFT } from './tuning.js';
+import { CELL, FLOOR_H, LOT_W, START, LIFT, SAVE_EVERY } from './tuning.js';
 import { ITEMS } from './rooms.js';
 import { Sim, aimSection } from './sim.js';
 import { buildArt } from './art.js';
 import { Renderer } from './render.js';
 import { Effects } from './effects.js';
 import { UI, $, money } from './ui.js';
+import { allSlots, latest, writeSlot, clearSlot, moveOldSave, loadSettings } from './save.js';
+import { Menu, demoTower } from './menu.js';
+import { Finance } from './finance.js';
 import { Input } from './input.js';
 
 applyCssVars();
 buildArt();
 
-const params = new URLSearchParams(location.search);
+moveOldSave();
+const randomSeed = () => Math.floor(Math.random() * 1e9);
 const game = {
-  sim: new Sim({ seed: Math.floor(Math.random() * 1e9), cash: +params.get('cash') || START.cash }),   // ?cash=1000000 to try things out
+  sim: demoTower(),
+  live: false,           // is this a tower being played? (else it is only the picture behind the title)
+  slot: null,            // where it is saved; null: nowhere
+  settings: loadSettings(),
   tool: null, speed: 1, lastSpeed: 1, hoverJob: null, plans: [], removing: null, shaft: null, moaned: 0,
 
   setTool(id) { this.tool = id; ui.showTool(id); },
@@ -23,6 +30,51 @@ const game = {
   cancel(id) {
     const back = this.sim.cancel(id);
     if (back) ui.toast(`${money(back)} back`);
+  },
+
+  save() {
+    if (!this.live || !this.slot || this.sim.over) return;
+    if (writeSlot(this.slot, this.sim.state)) { this.saveFailed = false; return; }
+    if (!this.saveFailed) ui.toast('This browser does not let the game save');
+    this.saveFailed = true;
+  },
+
+  // Put another tower on the screen.
+  show(sim) {
+    this.sim = sim;
+    this.hoverJob = null; this.moaned = 0;
+    this.setTool(null);
+    renderer.reset(sim.state.seed, sim.tower.top());
+    fx = this.fx = new Effects();
+    fx.shown = sim.state.best + 1;
+    ui.reset(); finance.reset();
+  },
+  play(sim, slot) {
+    this.save();                         // the tower played until now
+    this.show(sim);
+    this.live = true; this.slot = slot;
+    menu.hide();
+    this.setSpeed(1);
+    ui.update(sim, fx);
+    // the street and room for a first basement above the build menu, whatever the window size
+    renderer.x = (LOT_W / 2) * CELL;
+    renderer.y = -renderer.h * 0.5 + ($('build').offsetHeight * renderer.dpr) / renderer.scale + FLOOR_H * 1.6;
+  },
+  newGame(slot, cash = START.cash) { this.play(new Sim({ seed: randomSeed(), cash }), slot); this.save(); },
+  load({ slot, state }) { this.play(new Sim({ saved: state }), slot); ui.toast(`Welcome back to day ${this.sim.day}`); },
+  // The tower on the screen is no longer played: show the latest one (a copy that lives on behind the title).
+  leave() {
+    this.live = false; this.slot = null;
+    const last = latest(allSlots());
+    this.show(last ? new Sim({ saved: last.state }) : demoTower());
+    renderer.x = (LOT_W / 2) * CELL - (innerWidth > 700 ? renderer.w * 0.17 : 0);
+    renderer.y = -renderer.h * 0.36;
+  },
+  openMenu() {
+    this.save();
+    this.setTool(null); finance.toggle(false);
+    if (this.sim.over) this.leave();
+    menu.show();
   },
 
   // Work out what the tool would do at the pointer (every frame, as the camera moves too).
@@ -91,11 +143,18 @@ const game = {
   },
 
   react(e) {
-    fx.on(e);
+    if (e.type !== 'income' || this.settings.earnings) fx.on(e);
+    if (!this.settings.shake) fx.bumpT = 0;
     if (e.type === 'gaveUp' && this.moaned !== this.sim.day) {      // once a day is enough
       this.moaned = this.sim.day;
       ui.toast('Someone gave up waiting for the elevator. An extra car or a second shaft would help');
     }
+    if (e.type === 'dayClosed') {
+      const n = e.nightsLeft;
+      ui.toast(n ? `Below zero! ${n === 1 ? 'One more midnight' : `${n} more midnights`} like this and you are bankrupt`
+        : `Day ${e.day}: ${e.profit < 0 ? `a loss of ${money(-e.profit)}` : `a profit of ${money(e.profit)}`}`);
+    }
+    if (e.type === 'bankrupt') { if (this.slot) clearSlot(this.slot); finance.gameOver(); }
     if (e.type === 'milestone') {
       const b = this.sim.tower.extent(e.level);
       fx.confetti(((b.x0 + b.x1) / 2) * CELL, -(e.level + 1) * FLOOR_H);
@@ -106,30 +165,39 @@ const game = {
 
 const canvas = $('game');
 const renderer = (game.renderer = new Renderer(canvas, game.sim.state.seed));
-const fx = (game.fx = new Effects());
+let fx = (game.fx = new Effects());
 const ui = (game.ui = new UI(game));
+const finance = (game.finance = new Finance(game));
 const input = new Input(canvas, game);
+const menu = (game.menu = new Menu(game));
 window.floorbyfloor = game;           // handy in the browser console, and for the browser tests
 
-// Start with the street and room for a first basement above the build menu, whatever the window size.
-renderer.y = -renderer.h * 0.5 + ($('build').offsetHeight * renderer.dpr) / renderer.scale + FLOOR_H * 1.6;
+$('btn-again').onclick = () => game.newGame(game.slot);
+$('btn-over-menu').onclick = () => game.openMenu();
+addEventListener('visibilitychange', () => { if (document.hidden) game.save(); });
+addEventListener('pagehide', () => game.save());
 
-let last = performance.now(), uiT = 0;
+let last = performance.now(), uiT = 0, saveT = SAVE_EVERY;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  game.sim.advance(dt * game.speed);
-  for (const e of game.sim.events.splice(0)) game.react(e);
+  // behind the title a copy lives on, but a game being played stands still
+  const still = menu.open ? game.live : game.settings.pauseMoney && finance.open;
+  game.sim.advance(still ? 0 : dt * (menu.open ? 1 : game.speed));
+  for (const e of game.sim.events.splice(0)) if (!menu.open) game.react(e);
   fx.step(dt, game.sim.state.best + 1);        // floors above ground, with the ground floor
   input.step(dt);
   renderer.step(dt, game.sim.tower);
-  game.aim();
+  if (!menu.open) game.aim(); else game.plans = [];
   renderer.draw(game.sim, fx, { plans: game.plans, remove: game.removing, shaft: game.shaft && game.shaft.x !== undefined ? game.shaft : null, hoverJob: game.hoverJob });
   game.tip();
   uiT -= dt;
-  if (uiT <= 0) { uiT = 0.1; ui.update(game.sim, fx); }
+  if (uiT <= 0) { uiT = 0.1; ui.update(game.sim, fx); finance.update(); }
+  saveT -= dt;
+  if (saveT <= 0) { saveT = SAVE_EVERY; game.save(); }
   requestAnimationFrame(frame);
 }
-game.setSpeed(1);
-game.setTool(null);
+// ?cash=1000000 to try things out: straight into a new tower that is not saved
+const trial = +new URLSearchParams(location.search).get('cash') || 0;
+if (trial) game.newGame(null, trial); else { game.leave(); menu.show(); }
 requestAnimationFrame(frame);

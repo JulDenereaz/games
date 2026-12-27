@@ -10,6 +10,12 @@ relay for Underpurr's multiplayer, all in one Docker image. See README.md for wh
 - `site/games/underpurr/js/`: the cat survival sandbox. All numbers are in `tuning.js` and all colours
   in `palette.js`; sprites are drawn in code (`art.js`), the backdrop in `background.js`; multiplayer is
   `net.js` (connection) + `multiplayer.js` (sync); `touch.js` is the touch controls; `main.js` glues it together.
+- `site/games/floorbyfloor/js/`: the skyscraper builder. `sim.js` owns the state and, with everything it imports
+  (`tower.js`, `build.js`, `people.js`, `economy.js`, …), never touches the page, so it runs in Node for the tests;
+  `render.js`, `ui.js` and `finance.js` only read it. Numbers are in `tuning.js` and `rooms.js`, colours in `palette.js`.
+  Everything the game must remember is plain data in `sim.state`: `save.js` stores it as it is. When a change
+  breaks older saves, bump its `SAVE_VERSION` and mark the commit as breaking.
+  Money only moves through `economy.book()`, so the statement always adds up.
 - `server/relay.js`: the multiplayer relay (rooms with a code; no game logic). `STATIC_DIR` makes it
   serve the site too, for local development.
 - `tests/unit/`: Node tests of the game logic (`node --test`, no browser). `tests/e2e/`: browser tests
@@ -48,10 +54,10 @@ Optional body: what changed and why, wrapped at ~80 columns.
   - `perf`: faster or lighter → patch version
   - `refactor`, `style`, `docs`, `test`, `build` (Docker, dependencies), `ci` (workflows, scripts),
     `chore`, `revert`: no release of their own
-  - `release`: only the release commit made by the workflow
+  - `release`: only the release commit made by CI
   - `[feat!]` / `[fix!]`, or a `BREAKING CHANGE:` line in the body: a breaking change → major version
     (for example, old saves no longer load)
-- **scope** (optional, lowercase): `underpurr`, `solitaire`, `minesweeper`, `home` (the picker),
+- **scope** (optional, lowercase): `underpurr`, `floorbyfloor`, `solitaire`, `minesweeper`, `home` (the picker),
   `relay`, `docker`, `ci`, `release`, …
 - **summary**: lowercase start, imperative, no full stop, first line ≤ 80 characters. It goes into the
   changelog as written, so make it read well for players: "nuzzle a friend's cat with Q",
@@ -77,12 +83,13 @@ End commits made by Claude with the `Co-Authored-By:` line it is given.
 
 Versions are `vMAJOR.MINOR.PATCH`, worked out from the commit messages by `scripts/release.mjs`:
 
-1. Every push to `main` runs CI (commit check, tests, the `latest` Docker image) and the Release
-   workflow. If there are `feat`/`fix`/`perf` commits since the last tag, the Release workflow opens
-   or updates a pull request **"[release] vX.Y.Z"** (branch `release/next`) that writes `VERSION`
-   and a new `CHANGELOG.md` section.
-2. Merging that pull request tags `vX.Y.Z`, creates the GitHub release with the changelog, and
-   pushes the Docker image as `ghcr.io/juldenereaz/games:vX.Y.Z` (and `:X.Y`).
+1. Work on a branch in small commits, then open one pull request to `main`. CI checks it.
+2. Merging it releases it. On `main`, CI (`ci.yml`) runs the tests again and then, if there are
+   `feat`/`fix`/`perf` commits since the last tag, commits `VERSION` and the new `CHANGELOG.md` section
+   to `main` as `[release] vX.Y.Z`, tags it, creates the GitHub release and pushes the Docker image as
+   `ghcr.io/juldenereaz/games:vX.Y.Z` (and `:X.Y`, `latest`). Without such commits only `latest` is pushed.
+
+`main` gets that extra commit after each merge, so start the next branch from a fresh `git pull` of it.
 
 Don't edit `VERSION` or tag by hand. `npm run release:plan` shows what the next release would be.
 

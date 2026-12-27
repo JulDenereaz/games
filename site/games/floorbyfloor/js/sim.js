@@ -7,23 +7,28 @@ import { Site } from './build.js';
 import { Routes } from './routes.js';
 import { Elevators } from './elevators.js';
 import { People } from './people.js';
+import { Economy } from './economy.js';
 
 export class Sim {
-  constructor({ seed = 1, cash = START.cash } = {}) {
-    this.state = {
+  // saved: the state of an earlier game, to go on with it.
+  constructor({ seed = 1, cash = START.cash, saved = null } = {}) {
+    this.state = saved || {
       seed, cash, time: (START_HOUR / 24) * DAY_LENGTH, best: 0,
       tower: { sections: [], items: [], nextId: 1 },
       jobs: [], builders: [], nextBuilder: 1,
       hoist: { x: 0, level: 0, dir: 1, dwell: 0 },
-      cars: [], nextCar: 1, people: [], nextPerson: 1, random: seed,
+      cars: [], nextCar: 1, people: [], nextPerson: 1, arrivalsIn: 0, random: seed,
+      money: Economy.start(),
     };
     this.tower = new Tower(this.state.tower);
     this.site = new Site(this);
     this.routes = new Routes(this.tower);
     this.elevators = new Elevators(this);
     this.people = new People(this);
+    this.economy = new Economy(this);
     this.events = [];               // what just happened, for the effects and sounds
     this.acc = 0;
+    if (saved) return;
     this.tower.add({ kind: 'section', level: 0, x0: START.ground[0], x1: START.ground[1] }, true);
     this.tower.add({ kind: 'item', type: 'entrance', level: 0, x: START.entrance }, true);
     this.state.hoist.x = this.site.hoistX();
@@ -43,16 +48,19 @@ export class Sim {
   get day() { return Math.floor(this.state.time / DAY_LENGTH) + 1; }
   get hour() { return ((this.state.time % DAY_LENGTH) / DAY_LENGTH) * 24; }
 
+  get over() { return this.state.money.over; }
+
   // Advance by real seconds × speed, in fixed steps.
   advance(seconds) {
     this.acc += seconds;
-    while (this.acc >= STEP) { this.acc -= STEP; this.step(STEP); }
+    while (this.acc >= STEP) { this.acc -= STEP; if (!this.over) this.step(STEP); }
   }
   step(dt) {
     this.state.time += dt;
     this.site.step(dt);
     this.elevators.step(dt);
     this.people.step(dt);
+    this.economy.step();
   }
 
   // ---- what the player does ----
@@ -65,7 +73,7 @@ export class Sim {
   place(plan) {
     if (this.problem(plan)) return null;
     const cost = this.tower.cost(plan), work = this.tower.work(plan);
-    this.state.cash -= cost;
+    this.economy.book('build', -cost);
     const e = this.tower.add(plan);
     this.site.add(e, cost, work);
     this.emit('placed', { entity: e, cost });
@@ -81,7 +89,7 @@ export class Sim {
       this.site.drop(x);
       this.tower.remove(x);
     }
-    this.state.cash += back;
+    this.economy.book('build', back);
     return back;
   }
   // Clear away a finished room, stair or shaft (no money back).
@@ -101,15 +109,21 @@ export class Sim {
   }
   addCar(level, x) {
     if (this.carProblem(level, x)) return false;
-    this.state.cash -= LIFT.carCost;
+    this.economy.book('build', -LIFT.carCost);
     this.elevators.add(this.routes.shaftAt(level, x), level);
     this.emit('car', { level, x, cost: LIFT.carCost });
     return true;
   }
   hire() {
     if (this.state.builders.length >= BUILD.maxBuilders || this.state.cash < BUILD.hire) return false;
-    this.state.cash -= BUILD.hire;
+    this.economy.book('wages', -BUILD.hire);
     this.site.addBuilder();
+    return true;
+  }
+  // Let a builder go, to save the wage. One always stays.
+  dismiss() {
+    if (this.state.builders.length <= 1) return false;
+    this.site.removeBuilder();
     return true;
   }
 
@@ -119,7 +133,7 @@ export class Sim {
     if (e.level > this.state.best) {
       this.state.best = e.level;
       if (e.level % BUILD.milestoneEvery === 0) {
-        this.state.cash += BUILD.milestoneBonus;
+        this.economy.book('bonus', BUILD.milestoneBonus);
         this.emit('milestone', { level: e.level, bonus: BUILD.milestoneBonus });
       }
     }
