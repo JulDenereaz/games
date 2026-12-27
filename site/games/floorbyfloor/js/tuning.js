@@ -55,6 +55,20 @@ export const ROUTE = { stairs: 4, tired: 2, lift: 9, liftFloor: 0.4 };
 
 export const LIFT = { speed: 3.2, dwell: 0.45, board: 0.08, capacity: 8, maxCars: 4, carCost: 4000 };
 
+// Money by the day. Midnight takes the wages, the upkeep and the loan payments.
+export const WAGE = 250;                  // per builder
+export const UPKEEP = { cell: 5, item: 0.02, car: 60 };   // per floor cell, share of a room's price, per elevator car
+export const HOTEL = { bedsPerHousekeeping: 8, outsideCleaning: 180 };    // beds a day; or dollars a bed
+export const LOANS = {                    // rate: interest per day on what is left
+  small: { name: 'Small loan', amount: 20000, days: 10, rate: 0.015 },
+  medium: { name: 'Business loan', amount: 50000, days: 20, rate: 0.012 },
+  large: { name: 'Skyscraper loan', amount: 150000, days: 30, rate: 0.01 },
+};
+export const CREDIT = { base: 50000, share: 0.5, fee: 0.02 };   // the limit: base + share of the building's value
+export const BANKRUPT_NIGHTS = 3;         // midnights in a row below zero
+export const MONTH = 30;                  // days, in the graphs
+export const HISTORY_DAYS = 360;
+
 export const VIEW = {
   minScale: 1, maxScale: 6, cellsAcross: 40,
   panSpeed: 420,                          // px per second with the keys (world px)
