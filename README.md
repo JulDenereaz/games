@@ -12,6 +12,7 @@ site/
 ├── games.json            # list of available games
 └── games/
     ├── underpurr/        # Underpurr, 2D survival sandbox as a cat (ES modules, all art drawn in code)
+    ├── floorbyfloor/     # Floor by Floor, skyscraper builder (ES modules, all art drawn in code)
     ├── minesweeper/      # Minesweeper, Windows XP style (canvas, no image assets)
     └── solitaire/        # Klondike Solitaire, Windows XP style
         ├── index.html
@@ -50,9 +51,9 @@ npm run test:e2e                               # browser tests (single player an
 
 Commit messages look like `[feat] underpurr: nuzzle a friend's cat with Q` (types: `feat`, `fix`, `perf`,
 `refactor`, `style`, `docs`, `test`, `build`, `ci`, `chore`, `revert`); a hook and CI check them. Every push
-to `main` runs the tests and publishes `latest`, and keeps a **"[release] vX.Y.Z"** pull request up to date
-with the next version and changelog (feat → minor, fix → patch). Merging it tags the version, creates the
-GitHub release and publishes the `vX.Y.Z` image. Details in [CLAUDE.md](CLAUDE.md).
+to `main` runs the tests and publishes `latest`. When it brings features or fixes, it is also released on its own:
+version (feat → minor, fix → patch), changelog, tag, GitHub release and `vX.Y.Z` image. So: work on a branch,
+open one pull request, merge it, done. Details in [CLAUDE.md](CLAUDE.md).
 
 ## Adding a game
 
@@ -62,7 +63,7 @@ GitHub release and publishes the `vX.Y.Z` image. Details in [CLAUDE.md](CLAUDE.m
    If the game has an "exit" action, have it call
    `window.parent.postMessage({ type: 'games:exit' }, location.origin)` when embedded.
 3. Commit it as `[feat] <name>: add <Name>` and push to `main`. CI tests it and publishes the image to
-   `ghcr.io/juldenereaz/games` (`latest` and `sha-<commit>`); the next release PR picks it up as a feature.
+   `ghcr.io/juldenereaz/games` (`latest` and `sha-<commit>`); and it is released as a new feature version.
 
 ## Solitaire
 
@@ -79,6 +80,19 @@ GitHub release and publishes the `vX.Y.Z` image. Details in [CLAUDE.md](CLAUDE.m
 - Both buttons or middle-click on a number opens its neighbours when enough flags are placed
 - Touch: tap to open, long-press to flag, tap a number to open its neighbours
 - Smiley / `F2` for a new game, best times per level with names (stored in the browser)
+
+## Floor by Floor
+
+A 2D pixel-art skyscraper builder. Progress is not saved yet: closing or reloading the page starts a new tower.
+
+- Plan floors (up, or down as basements), stairs, elevators and rooms; builders carry out the queue. Every floor
+  needs stairs down to the street before anyone comes, and people walk at most four floors without an elevator
+- Hotel guests pay when they leave, offices by the day for each desk in use, cafés, shops and restaurants by the visit.
+  Housekeeping makes the beds for less than outside cleaners
+- Midnight takes wages, upkeep and loan payments. Click the money (or `E`) for graphs of the last days and months, the
+  statement, and loans with daily interest; the credit limit grows with the building
+- Three midnights in a row below zero is bankruptcy
+- Drag or `WASD` to look around, wheel to zoom, `Space` to pause, `1` `2` `3` for speed, `F` for a new floor, `Esc` to cancel
 
 ## Underpurr
 
