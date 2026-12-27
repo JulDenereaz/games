@@ -11,7 +11,7 @@
   <canvas id="game" tabindex="0"></canvas>
 
   <div id="hud">
-    <div class="box"><b id="cash"></b></div>
+    <button id="btn-money" class="box" title="Money: graphs, statement and loans (E)"><b id="cash"></b></button>
     <div class="box"><span id="clock"></span>
       <span id="speeds">
         <button data-speed="0" title="Pause (Space)" aria-label="Pause">II</button>
@@ -21,7 +21,7 @@
       </span></div>
     <div class="box"><span class="dim">Height</span> <b id="height"></b></div>
     <div class="box"><span class="dim">People</span> <b id="people"></b></div>
-    <div class="box"><span class="dim">Builders</span> <b id="builders"></b> <button id="btn-hire">Hire</button></div>
+    <div class="box"><span class="dim">Builders</span> <b id="builders"></b> <button id="btn-hire">Hire</button> <button id="btn-dismiss">Let go</button></div>
   </div>
 
   <aside id="queue" class="box" hidden>
@@ -32,6 +32,38 @@
   <div id="build" class="box">
     <div class="head"><div id="tabs"></div><p id="hint"></p></div>
     <div id="cards"></div>
+  </div>
+
+  <section id="money" class="box" aria-label="Money" hidden>
+    <div class="head">
+      <div id="money-tabs"><button data-tab="overview">Overview</button> <button data-tab="loans">Loans</button></div>
+      <button id="money-close" title="Close (Esc)" aria-label="Close">✕</button>
+    </div>
+    <div id="tab-overview">
+      <div class="head"><div id="ranges"></div><span><span class="dim">Due at midnight</span> <b id="due"></b></span></div>
+      <h3>Income and running costs <span class="legend"><i class="in"></i>Income <i class="out"></i>Running costs</span></h3>
+      <div id="chart-result" class="chart" data-label="Income and running costs"></div>
+      <h3>Cash</h3>
+      <div id="chart-cash" class="chart" data-label="Cash at the end of each day"></div>
+      <table id="statement"></table>
+    </div>
+    <div id="tab-loans">
+      <p><span class="dim">You owe</span> <b id="owed"></b> <span class="dim">of at most</span> <b id="limit"></b><br>
+        <span class="dim">The limit grows with your building. Payments are taken at midnight.</span></p>
+      <h3>Your loans</h3>
+      <p id="no-loans" class="dim">None.</p>
+      <ul id="my-loans" class="loans"></ul>
+      <h3>New loan</h3>
+      <ul id="offers" class="loans"></ul>
+    </div>
+  </section>
+
+  <div id="over" hidden>
+    <div class="box" role="alertdialog" aria-labelledby="over-title">
+      <h2 id="over-title">Bankrupt</h2>
+      <p id="over-text"></p>
+      <button id="btn-again">Start a new tower</button>
+    </div>
   </div>
 
   <div id="tip" hidden></div>

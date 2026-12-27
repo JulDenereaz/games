@@ -33,6 +33,7 @@ export const P = {
 
   plan: '#7fd0e8', planFill: '#2f6f96', bad: '#e4574a', good: '#8fd46a',
   ui0: '#2b1f22', ui1: '#3e2c2b', ui2: '#5c4238', ui3: '#8a6650', uiText: '#fbe7c6', uiDim: '#b49a83',
+  chartIn: '#4bb39a', chartOut: '#d9704a',      // told apart by colour-blind eyes too
   accent0: '#7a3a1e', accent1: '#bf672a', accent2: '#e6934a', accent3: '#f6bf78',
 };
 

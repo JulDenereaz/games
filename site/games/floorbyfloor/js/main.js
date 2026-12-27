@@ -7,6 +7,7 @@ import { buildArt } from './art.js';
 import { Renderer } from './render.js';
 import { Effects } from './effects.js';
 import { UI, $, money } from './ui.js';
+import { Finance } from './finance.js';
 import { Input } from './input.js';
 
 applyCssVars();
@@ -96,6 +97,12 @@ const game = {
       this.moaned = this.sim.day;
       ui.toast('Someone gave up waiting for the elevator. An extra car or a second shaft would help');
     }
+    if (e.type === 'dayClosed') {
+      const n = e.nightsLeft;
+      ui.toast(n ? `Below zero! ${n === 1 ? 'One more midnight' : `${n} more midnights`} like this and you are bankrupt`
+        : `Day ${e.day}: ${e.profit < 0 ? `a loss of ${money(-e.profit)}` : `a profit of ${money(e.profit)}`}`);
+    }
+    if (e.type === 'bankrupt') finance.gameOver();
     if (e.type === 'milestone') {
       const b = this.sim.tower.extent(e.level);
       fx.confetti(((b.x0 + b.x1) / 2) * CELL, -(e.level + 1) * FLOOR_H);
@@ -108,6 +115,7 @@ const canvas = $('game');
 const renderer = (game.renderer = new Renderer(canvas, game.sim.state.seed));
 const fx = (game.fx = new Effects());
 const ui = (game.ui = new UI(game));
+const finance = (game.finance = new Finance(game));
 const input = new Input(canvas, game);
 window.floorbyfloor = game;           // handy in the browser console, and for the browser tests
 
@@ -127,7 +135,7 @@ function frame(now) {
   renderer.draw(game.sim, fx, { plans: game.plans, remove: game.removing, shaft: game.shaft && game.shaft.x !== undefined ? game.shaft : null, hoverJob: game.hoverJob });
   game.tip();
   uiT -= dt;
-  if (uiT <= 0) { uiT = 0.1; ui.update(game.sim, fx); }
+  if (uiT <= 0) { uiT = 0.1; ui.update(game.sim, fx); finance.update(); }
   requestAnimationFrame(frame);
 }
 game.setSpeed(1);

@@ -67,3 +67,35 @@ test('people come in, ride the elevator to their room, and a second car can be a
   assert.ok(+(await p.textContent('#people')) > 0);
   assert.deepEqual(p.errors, []);
 });
+
+test('the money window: graphs, statement, borrowing and paying back', async () => {
+  const p = await open();
+  await p.keyboard.press('Space');
+  await p.evaluate(() => { floorbyfloor.sim.tower.add({ kind: 'item', type: 'cafe', level: 0, x: 23 }, true); for (let i = 0; i < 30 * 240 * 3; i++) floorbyfloor.sim.step(1 / 30); });
+  await p.click('#btn-money');
+  await until(p, () => document.querySelectorAll('#chart-result path').length >= 6);
+  assert.match(await p.textContent('#statement'), /Shops and food\$/);
+  await p.hover('#chart-cash');
+  assert.match(await p.textContent('#chart-cash .chart-tip'), /Day \d.*\$/);
+  await p.click('#ranges button:nth-child(3)');
+  await until(p, () => document.querySelector('#chart-cash').textContent.includes('M1'));
+
+  await p.click('[data-tab=loans]');
+  assert.ok(await p.isDisabled('[data-loan=large]'));
+  await p.click('[data-loan=small]');
+  await until(p, () => document.querySelector('#owed').textContent === '$20,000');
+  await p.click('#my-loans button');
+  await until(p, () => document.querySelector('#owed').textContent === '$0' && !document.querySelector('#my-loans li'));
+  await p.keyboard.press('Escape');
+  assert.ok(await p.isHidden('#money'));
+  assert.deepEqual(p.errors, []);
+});
+
+test('bankruptcy ends the game, and a new tower can be started', async () => {
+  const p = await open('?cash=1');
+  await p.evaluate(() => { for (let i = 0; i < 30 * 240 * 3; i++) floorbyfloor.sim.step(1 / 30); });
+  await p.waitForSelector('#over:not([hidden])');
+  await p.click('#btn-again');
+  await p.waitForFunction(() => window.floorbyfloor?.sim.day === 1 && document.querySelector('#over').hidden);
+  assert.deepEqual(p.errors, []);
+});

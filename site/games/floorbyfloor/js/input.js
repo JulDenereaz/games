@@ -48,7 +48,8 @@ export class Input {
       if (e.repeat) return;
       if (e.code === 'Space') { e.preventDefault(); game.togglePause(); }
       else if (/^(Digit|Numpad)[123]$/.test(e.code)) game.setSpeed([0, 1, 2, 4][+e.code.slice(-1)]);
-      else if (e.code === 'Escape') { if (this.drag) this.drag = null; else game.setTool(null); }
+      else if (e.code === 'Escape') { if (this.drag) this.drag = null; else if (game.finance.open) game.finance.toggle(false); else game.setTool(null); }
+      else if (e.code === 'KeyE') game.finance.toggle();
       else if (e.code === 'KeyF') game.setTool('floor');
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));

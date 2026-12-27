@@ -1,27 +1,35 @@
 // The panels around the picture: money and time, the build menu, the queue, messages.
 import { ITEMS, PATHS } from './rooms.js';
-import { BUILD, METRES, LIFT } from './tuning.js';
+import { BUILD, METRES, LIFT, WAGE } from './tuning.js';
 import { iconURL } from './art.js';
 import { entityName } from './sim.js';
 
 export const $ = (id) => document.getElementById(id);
 export const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-const set = (e, text) => { if (e.textContent !== text) e.textContent = text; };
+export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+export const set = (e, text) => { if (e.textContent !== text) e.textContent = text; };
 
 const TOOLS = {
   floor: { name: 'Floor', path: 'structure', price: 'from $220 a cell', text: 'Click above the tower for a full floor, or drag its width. Below ground digs a basement; beside a floor widens it. Right-drag to look around.' },
   remove: { name: 'Remove', path: 'structure', price: 'free', text: 'Clears a finished room, or cancels a blueprint.' },
 };
 TOOLS.car = { name: 'Extra car', path: 'structure', price: money(LIFT.carCost), text: `Click a finished elevator to add a car, up to ${LIFT.maxCars} in a shaft. More cars, shorter queues.` };
-const toolInfo = (id) => TOOLS[id] || { ...ITEMS[id], price: money(ITEMS[id].cost) };
+// What a room earns, for its description.
+const PAYS = { hotel: 'a night for each guest', office: 'a day for each desk in use', retail: 'a visit' };
+const toolInfo = (id) => {
+  if (TOOLS[id]) return TOOLS[id];
+  const d = ITEMS[id];
+  return { ...d, price: money(d.cost), text: d.pay ? `${d.text} Earns ${money(d.pay)} ${PAYS[d.path]}.` : d.text };
+};
 
 export class UI {
   constructor(game) {
     this.game = game;
     this.rows = new Map();
     this.buildMenu();
-    $('btn-hire').title = `Hire a builder (${money(BUILD.hire)})`;
+    $('btn-hire').title = `Hire a builder (${money(BUILD.hire)}, then ${money(WAGE)} a day)`;
+    $('btn-dismiss').title = `Let a builder go, to save ${money(WAGE)} a day`;
+    $('btn-dismiss').onclick = () => { if (!game.sim.dismiss()) this.toast('Someone has to do the work'); };
     $('btn-hire').onclick = () => { if (!game.sim.hire()) this.toast(game.sim.state.cash < BUILD.hire ? 'Not enough money' : 'The crew is complete'); };
     for (const b of $('speeds').children) b.onclick = () => game.setSpeed(+b.dataset.speed);
     // buttons must not keep the focus, or Space would press them again
@@ -60,6 +68,7 @@ export class UI {
   update(sim, fx) {
     const s = sim.state, h = Math.floor(sim.hour), m = Math.floor(((sim.hour % 1) * 60) / 10) * 10;
     set($('cash'), money(s.cash));
+    $('cash').classList.toggle('neg', s.cash < 0);
     set($('clock'), `Day ${sim.day}, ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
     set($('height'), `${Math.round(fx.shown * METRES)} m`);
     set($('people'), String(s.people.length));
