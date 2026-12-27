@@ -1,8 +1,8 @@
 name: Docker image
 
 # Builds the image (nginx + the multiplayer relay) for linux/amd64 and arm64 and pushes it to
-# ghcr.io. Called by ci.yml (every push to main: `latest` and `sha-…`; pull requests: build only)
-# and by release.yml (a release: `vX.Y.Z` and `X.Y`).
+# ghcr.io. Called by ci.yml: `latest` and `sha-…` for every push to main, with `vX.Y.Z` and `X.Y`
+# when it is a release; pull requests only build it.
 on:
   workflow_call:
     inputs:
@@ -11,7 +11,7 @@ on:
         type: string
         required: true
       release:
-        description: Tag the image with the release version
+        description: Also tag the image with the version, and build it from that git tag
         type: boolean
         default: false
       push:
@@ -30,6 +30,8 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release && inputs.version || github.sha }}
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -48,8 +50,8 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,value=latest,enable=${{ !inputs.release }}
-            type=sha,enable=${{ !inputs.release }}
+            type=raw,value=latest
+            type=sha
             type=semver,pattern={{version}},value=${{ inputs.version }},enable=${{ inputs.release }}
             type=semver,pattern=v{{version}},value=${{ inputs.version }},enable=${{ inputs.release }}
             type=semver,pattern={{major}}.{{minor}},value=${{ inputs.version }},enable=${{ inputs.release }}
