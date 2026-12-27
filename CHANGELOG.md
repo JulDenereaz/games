@@ -2,6 +2,16 @@
 
 All notable changes, newest first. Written by scripts/release.mjs from the commit messages.
 
+## v2.2.0 (2026-12-27)
+
+### Features
+
+- **floorbyfloor:** rooms earn money, wages and upkeep cost it (7d0b0aa)
+- **floorbyfloor:** a money window with graphs, a statement and loans (f4a164c)
+- **home:** add Floor by Floor to the game list (2fe968f)
+- **floorbyfloor:** save the tower, and find it again next time (c7803ba)
+- **floorbyfloor:** a title menu with continue, new game, load and settings (5263baa)
+
 ## v2.1.0 (2026-12-26)
 
 ### Features
