@@ -52,6 +52,16 @@ export async function chooseCat(page, name, coat = 1) {
   await press('#btn-start');
 }
 
+// Worlds are random: a slope, a wall or a cave where the cat starts would get in the way of a test.
+// Lays a flat dirt path around it (thick enough that nothing falls into a cave), with open air above.
+export const flatGround = (page, left = 2, right = 10) => page.evaluate(([left, right]) => {
+  const g = underpurr, tx = Math.floor(g.cat.cx / 16), ty = Math.floor((g.cat.y + g.cat.h) / 16);
+  for (let x = tx - left; x <= tx + right; x++) {
+    for (let y = ty - 6; y < ty; y++) g.world.set(x, y, 0);
+    for (let y = ty; y < ty + 3; y++) g.world.set(x, y, 2);
+  }
+}, [left, right]);
+
 export async function hostGame(page, name = 'Hosty') {
   await page.click('#btn-friends');
   await page.click('#mp-host');

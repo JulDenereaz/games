@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, launch, player, chooseCat, sleep, until } from './helpers.mjs';
+import { startServer, launch, player, chooseCat, flatGround, sleep, until } from './helpers.mjs';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await launch(); });
@@ -14,11 +14,8 @@ test('a new world: choose a cat, walk, dig, and find it again after a reload', a
   assert.equal(await p.evaluate(() => underpurr.catName), 'Biscuit');
   assert.equal(await p.evaluate(() => underpurr.coat), 'white');
 
-  // walk right for a moment (on a flat path cleared for it, thick enough that the dug dirt can't fall into a cave)
-  await p.evaluate(() => {
-    const g = underpurr, tx = Math.floor(g.cat.cx / 16), ty = Math.floor((g.cat.y + g.cat.h) / 16);
-    for (let x = tx - 1; x <= tx + 8; x++) { for (let y = ty - 3; y < ty; y++) g.world.set(x, y, 0); for (let y = ty; y < ty + 3; y++) g.world.set(x, y, 2); }
-  });
+  // walk right for a moment
+  await flatGround(p);
   const x0 = await p.evaluate(() => underpurr.cat.x);
   await p.focus('#game');
   await p.keyboard.down('KeyD'); await sleep(800); await p.keyboard.up('KeyD');
