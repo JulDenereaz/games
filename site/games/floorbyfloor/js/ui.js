@@ -76,6 +76,9 @@ export class UI {
     this.updateQueue(sim);
   }
 
+  // Another tower: forget the rows of the last one.
+  reset() { this.rows.clear(); $('jobs').replaceChildren(); }
+
   // One row per job, kept between updates so that buttons can be clicked.
   updateQueue(sim) {
     const { jobs } = sim.state, list = $('jobs');

@@ -16,13 +16,19 @@ export class Renderer {
     this.ctx = canvas.getContext('2d');
     this.view = document.createElement('canvas');
     this.v = this.view.getContext('2d');
-    this.city = new City(seed);
     this.x = (LOT_W / 2) * CELL; this.y = -90;       // the world px in the middle of the screen
-    this.targetY = null;                             // where the camera is gliding to
-    this.crane = { top: 80, x: null, load: 0 };
+    this.reset(seed);
     this.scale = 0;
     this.resize();
     addEventListener('resize', () => this.resize());
+  }
+
+  // Another tower: its own city, and the crane at its height.
+  reset(seed, top = 0) {
+    this.city = new City(seed);
+    this.targetY = null;                             // where the camera is gliding to
+    this.crane = { top: (Math.max(1, top) + 2.6) * FLOOR_H, x: null, load: 0 };
+    this.lastT = undefined;
   }
 
   resize() {

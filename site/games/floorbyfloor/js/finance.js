@@ -92,6 +92,7 @@ export class Finance {
     addEventListener('resize', () => this.update(true));
     this.show('overview');
   }
+  reset() { this.loansKey = null; this.toggle(false); $('over').hidden = true; }
   get open() { return !$('money').hidden; }
   toggle(on = !this.open) { $('money').hidden = !on; this.update(true); }
   show(tab) {

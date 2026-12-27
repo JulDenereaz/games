@@ -83,8 +83,9 @@ open one pull request, merge it, done. Details in [CLAUDE.md](CLAUDE.md).
 
 ## Floor by Floor
 
-A 2D pixel-art skyscraper builder. The tower is saved in the browser, every few
-seconds and when you leave; nothing happens in it while the game is closed.
+A 2D pixel-art skyscraper builder. The title menu has Continue, New game, Load
+(up to five towers) and Settings. Towers are saved in the browser, every few seconds and when you leave; nothing
+happens in them while the game is closed. `?cash=1000000` starts a tower to try things out, which is not saved.
 
 - Plan floors (up, or down as basements), stairs, elevators and rooms; builders carry out the queue. Every floor
   needs stairs down to the street before anyone comes, and people walk at most four floors without an elevator
@@ -93,7 +94,8 @@ seconds and when you leave; nothing happens in it while the game is closed.
 - Midnight takes wages, upkeep and loan payments. Click the money (or `E`) for graphs of the last days and months, the
   statement, and loans with daily interest; the credit limit grows with the building
 - Three midnights in a row below zero is bankruptcy
-- Drag or `WASD` to look around, wheel to zoom, `Space` to pause, `1` `2` `3` for speed, `F` for a new floor, `Esc` to cancel
+- Drag or `WASD` to look around, wheel to zoom, `Space` to pause, `1` `2` `3` for speed, `F` for a new floor, `Esc` to cancel, or for
+  the menu
 
 ## Underpurr
 

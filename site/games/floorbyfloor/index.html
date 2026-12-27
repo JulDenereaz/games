@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="in-menu">
   <canvas id="game" tabindex="0"></canvas>
 
   <div id="hud">
@@ -22,7 +22,7 @@
     <div class="box"><span class="dim">Height</span> <b id="height"></b></div>
     <div class="box"><span class="dim">People</span> <b id="people"></b></div>
     <div class="box"><span class="dim">Builders</span> <b id="builders"></b> <button id="btn-hire">Hire</button> <button id="btn-dismiss">Let go</button></div>
-    <div class="box"><button id="btn-new">New tower</button></div>
+    <div class="box"><button id="btn-menu" title="Menu (Esc)">Menu</button></div>
   </div>
 
   <aside id="queue" class="box" hidden>
@@ -63,15 +63,38 @@
     <div class="box" role="alertdialog" aria-labelledby="over-title">
       <h2 id="over-title">Bankrupt</h2>
       <p id="over-text"></p>
-      <button id="btn-again">Start a new tower</button>
+      <button id="btn-again">Start a new tower</button> <button id="btn-over-menu">Menu</button>
     </div>
   </div>
 
-  <div id="fresh" class="modal" hidden>
-    <div class="box" role="alertdialog" aria-labelledby="fresh-title">
-      <h2 id="fresh-title">Start a new tower?</h2>
-      <p>This tower will be gone for good.</p>
-      <button id="btn-keep">Keep this one</button> <button id="btn-fresh">Start a new one</button>
+  <div id="title">
+    <div class="box">
+      <h1>Floor <span>by</span> Floor</h1>
+      <div id="view-main" class="menu">
+        <button id="menu-continue">Continue</button>
+        <button id="menu-new">New game</button>
+        <button id="menu-load">Load</button>
+        <button id="menu-settings">Settings</button>
+      </div>
+      <div id="view-load" hidden>
+        <h2 id="load-title"></h2>
+        <p id="load-text" class="dim"></p>
+        <ul id="slots" class="loans"></ul>
+        <button class="menu-back">Back</button>
+      </div>
+      <div id="view-settings" hidden>
+        <h2>Settings</h2>
+        <div id="settings"></div>
+        <button class="menu-back">Back</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirm" class="modal" hidden>
+    <div class="box" role="alertdialog" aria-labelledby="confirm-title">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text"></p>
+      <button id="confirm-no">Cancel</button> <button id="confirm-yes"></button>
     </div>
   </div>
 

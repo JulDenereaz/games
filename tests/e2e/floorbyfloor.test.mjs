@@ -6,12 +6,14 @@ let server, browser;
 before(async () => { server = await startServer('floorbyfloor'); browser = await launch(); });
 after(async () => { await browser?.close(); server?.stop(); });
 
+const ready = (p) => p.waitForFunction(() => window.floorbyfloor?.renderer.cam);
 async function open(query = '') {
   const page = await (await browser.newContext({ viewport: { width: 1200, height: 760 } })).newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   await page.goto(server.url + query);
-  await page.waitForFunction(() => window.floorbyfloor?.renderer.cam);
+  await ready(page);
+  if (!query) await page.click('#menu-new');
   return page;
 }
 // Where a cell of a level is on the screen now.
@@ -96,34 +98,101 @@ test('bankruptcy ends the game, and a new tower can be started', async () => {
   await p.evaluate(() => { for (let i = 0; i < 30 * 240 * 3; i++) floorbyfloor.sim.step(1 / 30); });
   await p.waitForSelector('#over:not([hidden])');
   await p.click('#btn-again');
-  await p.waitForFunction(() => window.floorbyfloor?.sim.day === 1 && document.querySelector('#over').hidden);
+  await p.waitForFunction(() => window.floorbyfloor?.sim.day === 1 && document.querySelector('#over').hidden && floorbyfloor.live);
   assert.deepEqual(p.errors, []);
 });
 
-test('the tower is there again after a reload, until a new one is started', async () => {
+const state = (p) => p.evaluate(() => { const { sim, live } = floorbyfloor; return { live, seed: sim.state.seed, day: sim.day, top: sim.tower.top(true) }; });
+const skipDay = (p) => p.evaluate(() => { for (let i = 0; i < 30 * 240; i++) floorbyfloor.sim.step(1 / 30); });
+
+test('the title: continue after a reload, a second tower, load and delete', async () => {
   const p = await open();
-  await p.evaluate(() => { const g = floorbyfloor; g.sim.place({ kind: 'section', level: 1, x0: 12, x1: 28 }); g.sim.economy.borrow('small'); for (let i = 0; i < 30 * 240; i++) g.sim.step(1 / 30); });
-  const seed = await p.evaluate(() => floorbyfloor.sim.state.seed);
-  const reload = async (act) => { await act(); await p.waitForFunction(() => window.floorbyfloor?.renderer.cam); };
-  await reload(() => p.reload());
-  assert.deepEqual(await p.evaluate(() => { const s = floorbyfloor.sim; return [s.state.seed, s.day, s.tower.top(true), s.state.money.loans.length]; }), [seed, 2, 1, 1]);
+  await p.evaluate(() => floorbyfloor.sim.place({ kind: 'section', level: 1, x0: 12, x1: 28 }));
+  await skipDay(p);
+  const first = await state(p);
+  await p.reload(); await ready(p);
+  assert.equal((await state(p)).live, false);
+  await p.waitForTimeout(300);                            // the copy behind the title lives on, the save does not
+  await p.click('#menu-continue');
+  assert.deepEqual(await state(p), first);
+  assert.deepEqual([first.day, first.top], [2, 1]);
 
-  // a trial with ?cash neither shows nor touches the saved tower
-  await p.goto(server.url + '?cash=500');
-  await p.waitForFunction(() => window.floorbyfloor?.renderer.cam);
-  assert.equal(await p.evaluate(() => floorbyfloor.sim.tower.top()), 0);
-  await p.goto(server.url);
-  await p.waitForFunction(() => window.floorbyfloor?.renderer.cam);
-  assert.equal(await p.evaluate(() => floorbyfloor.sim.state.seed), seed);
+  // the menu stops the clock, and Esc goes back to the game
+  await p.keyboard.press('Escape');
+  assert.ok(await p.isVisible('#title') && await p.isHidden('#hud'));
+  const time = () => p.evaluate(() => floorbyfloor.sim.state.time);
+  const t0 = await time();
+  await p.waitForTimeout(200);
+  assert.equal(await time(), t0);
+  await p.keyboard.press('Escape');
+  await until(p, (t) => floorbyfloor.sim.state.time > t, t0);
 
-  await p.click('#btn-new');
-  await p.click('#btn-keep');
-  assert.ok(await p.isHidden('#fresh'));
-  await p.click('#btn-new');
-  await Promise.all([p.waitForEvent('load'), p.click('#btn-fresh')]);
-  await p.waitForFunction(() => window.floorbyfloor?.renderer.cam);
-  assert.deepEqual(await p.evaluate(() => [floorbyfloor.sim.day, floorbyfloor.sim.tower.top()]), [1, 0]);
+  await p.click('#btn-menu'); await p.click('#menu-new');
+  const second = await state(p);
+  assert.ok(second.seed !== first.seed && second.day === 1);
+  await p.click('#btn-menu'); await p.click('#menu-load');
+  assert.equal(await p.locator('#slots li').count(), 2);
+  await p.click('#slots li:has-text("Tower 1") button:has-text("Play")');
+  assert.equal((await state(p)).seed, first.seed);
+
+  await p.click('#btn-menu'); await p.click('#menu-load');
+  await p.click('#slots li:has-text("Tower 1") button:has-text("Delete")');
+  await p.click('#confirm-no');
+  assert.equal(await p.locator('#slots li').count(), 2);
+  await p.click('#slots li:has-text("Tower 1") button:has-text("Delete")');
+  await p.click('#confirm-yes');
+  assert.equal(await p.locator('#slots li').count(), 1);
+  await p.click('#view-load .menu-back'); await p.click('#menu-continue');
+  assert.equal((await state(p)).seed, second.seed);
+  await p.reload(); await ready(p);
+  await p.click('#menu-load');
+  assert.equal(await p.locator('#slots li').count(), 1, 'a deleted tower does not come back');
   assert.deepEqual(p.errors, []);
+});
+
+test('with every place taken, a new game asks which tower to replace', async () => {
+  const p = await open();
+  for (let i = 0; i < 4; i++) { await p.click('#btn-menu'); await p.click('#menu-new'); }
+  const before = await state(p);
+  await p.click('#btn-menu'); await p.click('#menu-new');
+  assert.equal(await p.locator('#slots li').count(), 5);
+  await p.click('#slots li:has-text("Tower 5") button'); await p.click('#confirm-yes');
+  const now = await state(p);
+  assert.ok(now.live && now.seed !== before.seed);
+  await p.click('#btn-menu'); await p.click('#menu-load');
+  assert.equal(await p.locator('#slots li').count(), 5);
+  assert.deepEqual(p.errors, []);
+});
+
+test('settings are kept, and the first kind of save moves into a slot', async () => {
+  const p = await open();
+  const seed = (await state(p)).seed;
+  await p.click('#btn-menu'); await p.click('#menu-settings');
+  await p.click('[data-setting=pauseMoney]');
+  await p.evaluate(() => { localStorage['floorbyfloor.save'] = localStorage['floorbyfloor.save.1']; floorbyfloor.live = false; delete localStorage['floorbyfloor.save.1']; });
+  await p.reload(); await ready(p);
+  await p.click('#menu-settings');
+  assert.ok(await p.isChecked('[data-setting=pauseMoney]') && await p.isChecked('[data-setting=earnings]'));
+  await p.keyboard.press('Escape');
+  await p.click('#menu-continue');
+  assert.equal((await state(p)).seed, seed);
+  await p.click('#btn-money');
+  await p.waitForTimeout(50);
+  const t = await p.evaluate(() => floorbyfloor.sim.state.time);
+  await p.waitForTimeout(200);
+  assert.equal(await p.evaluate(() => floorbyfloor.sim.state.time), t);
+  assert.deepEqual(p.errors, []);
+});
+
+test('a trial with ?cash neither shows nor touches the saved towers', async () => {
+  const p = await open(), { seed } = await state(p);
+  await p.goto(server.url + '?cash=500'); await ready(p);
+  assert.notEqual((await state(p)).seed, seed);
+  await p.goto(server.url); await ready(p);
+  await p.click('#menu-load');
+  assert.equal(await p.locator('#slots li').count(), 1);
+  await p.click('#slots button');
+  assert.equal((await state(p)).seed, seed);
 });
 
 test('leaving for the game list saves too', async () => {
@@ -134,9 +203,11 @@ test('leaving for the game list saves too', async () => {
     return page.frames().find((f) => f.parentFrame());
   };
   await page.goto(`${list}#/floorbyfloor`);
+  await (await game()).click('#menu-new');
   await (await game()).evaluate(() => floorbyfloor.sim.place({ kind: 'section', level: 1, x0: 12, x1: 28 }));
   await page.evaluate(() => { location.hash = '#/'; });
   await page.waitForFunction(() => !document.querySelector('iframe'));
   await page.evaluate(() => { location.hash = '#/floorbyfloor'; });
+  await (await game()).click('#menu-continue');
   assert.equal(await (await game()).evaluate(() => floorbyfloor.sim.tower.top()), 1);
 });
